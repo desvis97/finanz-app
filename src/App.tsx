@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowLeftRight, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, Tags, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, CalendarSync, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, Tags, type LucideIcon } from 'lucide-react'
 import { Dashboard } from './pages/Dashboard'
 import { Transactions } from './pages/Transactions'
 import { Assets } from './pages/Assets'
 import { Categories } from './pages/Categories'
 import { Backup } from './pages/Backup'
 import { More } from './pages/More'
+import { RecurringPage } from './pages/RecurringPage'
 import { Notices } from './ui/Notices'
 import { TransactionForm } from './ui/TransactionForm'
-import { Button, cx } from './ui/ui'
+import { Button, cx, useToast } from './ui/ui'
+import { postRecurring } from './db/posting'
 
 type Item = [to: string, label: string, icon: LucideIcon]
 const main: Item[] = [
@@ -18,6 +20,7 @@ const main: Item[] = [
   ['/vermoegen', 'Vermögen', Landmark],
 ]
 export const secondary: Item[] = [
+  ['/dauerbuchungen', 'Dauerbuchungen', CalendarSync],
   ['/kategorien', 'Kategorien', Tags],
   ['/backup', 'Backup', HardDriveDownload],
 ]
@@ -26,6 +29,18 @@ const more: Item = ['/mehr', 'Mehr', Menu]
 export function App() {
   const [adding, setAdding] = useState(false)
   const { pathname } = useLocation()
+  const toast = useToast()
+  // Fälliges beim Öffnen und bei jeder Rückkehr zur App nachbuchen
+  useEffect(() => {
+    const run = async () => {
+      if (document.visibilityState !== 'visible') return
+      const n = await postRecurring()
+      if (n) toast(n === 1 ? '1 fällige Dauerbuchung eingetragen.' : `${n} fällige Dauerbuchungen eingetragen.`)
+    }
+    void run()
+    document.addEventListener('visibilitychange', run)
+    return () => document.removeEventListener('visibilitychange', run)
+  }, [toast])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   const side = ([to, label, Icon]: Item) => (
@@ -56,6 +71,7 @@ export function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/buchungen" element={<Transactions />} />
           <Route path="/vermoegen" element={<Assets />} />
+          <Route path="/dauerbuchungen" element={<RecurringPage />} />
           <Route path="/kategorien" element={<Categories />} />
           <Route path="/backup" element={<Backup />} />
           <Route path="/mehr" element={<More />} />
