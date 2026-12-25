@@ -4,13 +4,14 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { useData } from '../data'
 import { backupDue } from '../db/backup'
 import { db } from '../db/db'
+import { isDemo } from '../db/demo'
 import { Button } from './ui'
 
 /** Hinweise über der Seite: neue Version, fälliges Backup */
 export function Notices() {
   const { meta, accounts, transactions } = useData()
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW()
-  const hasData = accounts.length + transactions.length > 0
+  const hasData = accounts.length + transactions.length > 0 && !isDemo(accounts)
   const firstUse = meta.get('firstUseAt') as number | undefined
   useEffect(() => {
     if (!hasData || firstUse) return

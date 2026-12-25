@@ -27,7 +27,7 @@ export function Securities() {
   const selected = list.find((h) => h.security.id === open)
   return (
     <Card title="Wertpapiere und Krypto" action={<div className="flex max-sm:-mr-2">
-      {held.length > 0 && <Button variant="ghost" onClick={() => setQuotes(true)}>Kurse pflegen</Button>}
+      {held.length > 0 && <Button variant="ghost" className="whitespace-nowrap max-sm:px-2" onClick={() => setQuotes(true)}>Kurse pflegen</Button>}
       <Button variant="ghost" onClick={() => setAdding(true)}><Plus size={18} aria-hidden /> <span className="max-sm:sr-only">Wertpapier</span></Button>
     </div>}>
       {!list.length ? <Empty title="Noch keine Wertpapiere" action={<Button variant="primary" onClick={() => setAdding(true)}>Wertpapier anlegen</Button>}>Erfasse ETFs, Aktien, Fonds oder Kryptowährungen mit deinen Käufen. Kurse pflegst du selbst.</Empty> : (

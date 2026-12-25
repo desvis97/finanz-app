@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useData } from '../data'
 import { accountInUse } from '../db/actions'
@@ -15,7 +15,8 @@ export const accountTypes: Record<AccountType, string> = { giro: 'Girokonto', ta
 
 export function Accounts() {
   const { accounts, transactions } = useData()
-  const [edit, setEdit] = useState<Account | 'new' | null>(null)
+  const [params, setParams] = useSearchParams()
+  const [edit, setEdit] = useState<Account | 'new' | null>(params.get('neu') === 'konto' ? 'new' : null)
   const nav = useNavigate()
   const now = today()
   const sorted = [...accounts].sort((a, b) => Number(a.archived) - Number(b.archived))
@@ -39,7 +40,7 @@ export function Accounts() {
           </li>
         ))}
       </ul>
-      {edit && <AccountForm existing={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} />}
+      {edit && <AccountForm existing={edit === 'new' ? undefined : edit} onClose={() => { setEdit(null); if (params.has('neu')) setParams({}, { replace: true }) }} />}
     </Card>
   )
 }

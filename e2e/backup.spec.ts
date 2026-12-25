@@ -38,7 +38,7 @@ test('startet offline und lädt nichts von fremden Servern', async ({ page, cont
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Alle Finanzen an einem Ort' })).toBeVisible()
   expect(foreign).toEqual([])
   expect(errors).toEqual([])
 })

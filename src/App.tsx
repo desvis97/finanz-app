@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowLeftRight, CalendarSync, FileUp, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, Tags, Wand2, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, CalendarSync, ChartColumn, CircleHelp, FileUp, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, Tags, Wand2, type LucideIcon } from 'lucide-react'
 import { Dashboard } from './pages/Dashboard'
 import { Transactions } from './pages/Transactions'
 import { Assets } from './pages/Assets'
@@ -10,10 +10,14 @@ import { Import } from './pages/Import'
 import { Rules } from './pages/Rules'
 import { More } from './pages/More'
 import { RecurringPage } from './pages/RecurringPage'
+import { Help } from './pages/Help'
+import { DemoBanner } from './ui/Onboarding'
 import { Notices } from './ui/Notices'
 import { TransactionForm } from './ui/TransactionForm'
 import { Button, cx, useToast } from './ui/ui'
 import { postDue } from './db/posting'
+
+const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
 
 type Item = [to: string, label: string, icon: LucideIcon]
 const main: Item[] = [
@@ -22,11 +26,13 @@ const main: Item[] = [
   ['/vermoegen', 'Vermögen', Landmark],
 ]
 export const secondary: Item[] = [
+  ['/auswertungen', 'Auswertungen', ChartColumn],
   ['/dauerbuchungen', 'Dauerbuchungen', CalendarSync],
   ['/import', 'CSV-Import', FileUp],
   ['/kategorien', 'Kategorien', Tags],
   ['/regeln', 'Regeln', Wand2],
   ['/backup', 'Backup', HardDriveDownload],
+  ['/hilfe', 'Hilfe', CircleHelp],
 ]
 const more: Item = ['/mehr', 'Mehr', Menu]
 
@@ -71,6 +77,7 @@ export function App() {
       </aside>
       <main className="mx-auto w-full max-w-6xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-28 md:px-8 md:py-8">
         <Notices />
+        <DemoBanner />
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/buchungen" element={<Transactions />} />
@@ -78,6 +85,8 @@ export function App() {
           <Route path="/dauerbuchungen" element={<RecurringPage />} />
           <Route path="/import" element={<Import />} />
           <Route path="/regeln" element={<Rules />} />
+          <Route path="/auswertungen" element={<Suspense fallback={null}><Reports /></Suspense>} />
+          <Route path="/hilfe" element={<Help />} />
           <Route path="/kategorien" element={<Categories />} />
           <Route path="/backup" element={<Backup />} />
           <Route path="/mehr" element={<More />} />

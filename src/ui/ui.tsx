@@ -62,7 +62,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
     <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-sunken p-1">
       {options.map(([v, l]) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
-          className={cx('min-h-10 flex-1 rounded-md px-3 text-sm font-medium', v === value ? 'bg-surface shadow-sm' : 'text-muted hover:text-text')}>
+          className={cx('min-h-10 flex-1 rounded-md px-3 text-sm font-medium', v === value ? 'bg-surface shadow-sm dark:bg-line' : 'text-muted hover:text-text')}>
           {l}
         </button>
       ))}

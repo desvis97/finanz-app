@@ -4,7 +4,7 @@ import { accountName, categoryLabel, useData } from '../data'
 import { db, newId } from '../db/db'
 import { postRecurring } from '../db/posting'
 import type { Recurring, Rhythm, TxType } from '../db/types'
-import { addDays, formatDate, isValidDate, today } from '../lib/date'
+import { formatDate, isValidDate, today } from '../lib/date'
 import { centsToInput, formatEuro, parseCents } from '../lib/money'
 import { dueDates, nextDue, perMonth, perYear, rhythmLabel } from '../lib/schedule'
 import { AccountSelect, CategorySelect, DateInput, NumberInput, Select, TextInput } from '../ui/fields'
@@ -129,13 +129,4 @@ function RecurringForm({ existing, onClose }: { existing?: Recurring; onClose: (
       </Form>
     </Modal>
   )
-}
-
-/** Dient der Vorschau auf anstehende Zahlungen, etwa im Dashboard. */
-export function upcoming(list: Recurring[], days: number) {
-  const now = today()
-  return list
-    .filter((r) => !r.paused)
-    .flatMap((r) => { const d = nextDue(r, now); return d && d <= addDays(now, days) ? [{ r, date: d }] : [] })
-    .sort((a, b) => (a.date < b.date ? -1 : 1))
 }

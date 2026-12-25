@@ -25,5 +25,6 @@ export async function addBooking(page: Page, o: { type?: string; amount: string;
 
 /** Kein seitliches Scrollen auf dem Handy */
 export async function noOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  // Nicht innerWidth: Der wächst auf dem Handy mit zu breiten Inhalten mit.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 }

@@ -4,13 +4,13 @@ import Decimal from 'decimal.js'
 export type Cents = number
 
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-const eurRound = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
 
-export const formatEuro = (c: Cents) => eur.format((c === 0 ? 0 : c) / 100)
-export const formatEuroShort = (c: Cents) => eurRound.format(Math.round(c / 100) || 0)
+/** Echtes Minuszeichen, gleich breit wie das Plus */
+const minus = (s: string) => s.replace('-', '−')
+export const formatEuro = (c: Cents) => minus(eur.format((c === 0 ? 0 : c) / 100))
 export const formatSigned = (c: Cents) => (c > 0 ? '+' : '') + formatEuro(c)
 export const formatPercent = (ratio: number, digits = 1) =>
-  new Intl.NumberFormat('de-DE', { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(ratio)
+  minus(new Intl.NumberFormat('de-DE', { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(ratio))
 export const formatDecimal = (d: Decimal.Value, digits = 8) =>
   new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits }).format(new Decimal(d).toString() as unknown as number)
 

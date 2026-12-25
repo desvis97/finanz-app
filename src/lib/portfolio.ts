@@ -17,13 +17,16 @@ export interface Position {
 export const chronological = (t: Trade[]) => [...t].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.type === b.type ? 0 : a.type === 'buy' ? -1 : 1))
 
 /** Bestand nach der Durchschnittsmethode. Wirft, wenn mehr verkauft wird als vorhanden ist. */
-export function position(trades: Trade[], until: ISODate = '9999-12-31'): Position {
+export function position(trades: Trade[], until: ISODate = '9999-12-31', strict = true): Position {
   let quantity = new Decimal(0)
   let cost = new Decimal(0) // in EUR, ungerundet
   let realized = new Decimal(0)
   for (const t of chronological(trades)) {
     if (t.date > until) break
-    const q = new Decimal(t.quantity)
+    let q = new Decimal(t.quantity)
+    // Anzeige: lieber begrenzen als abstürzen
+    if (!strict && t.type === 'sell') q = Decimal.min(q, quantity)
+    if (q.isZero()) continue
     const value = q.times(t.price)
     if (t.type === 'buy') {
       quantity = quantity.plus(q)
@@ -57,7 +60,7 @@ export interface Holding extends Position {
 export function holdings(securities: Security[], trades: Trade[], valuations: Valuation[], date: ISODate): Holding[] {
   return securities.map((security) => {
     const own = trades.filter((t) => t.securityId === security.id)
-    const p = position(own, date)
+    const p = position(own, date, false)
     const price = priceAt(security.id, own, valuations, date)
     const value = price ? valueCents(p.quantity, price.price) : 0
     const gain = value - p.cost
