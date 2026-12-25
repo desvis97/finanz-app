@@ -1,0 +1,11 @@
+node_modules
+dist
+dev-dist
+test-results
+playwright-report
+.DS_Store
+*.local
+# Niemals echte Finanzdaten einchecken
+*.csv
+*.finanzbackup
+/daten/
