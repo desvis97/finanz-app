@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowLeftRight, Landmark, LayoutDashboard, Menu, Plus, Tags, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, Tags, type LucideIcon } from 'lucide-react'
 import { Dashboard } from './pages/Dashboard'
 import { Transactions } from './pages/Transactions'
 import { Assets } from './pages/Assets'
 import { Categories } from './pages/Categories'
+import { Backup } from './pages/Backup'
 import { More } from './pages/More'
+import { Notices } from './ui/Notices'
 import { TransactionForm } from './ui/TransactionForm'
 import { Button, cx } from './ui/ui'
 
@@ -17,6 +19,7 @@ const main: Item[] = [
 ]
 export const secondary: Item[] = [
   ['/kategorien', 'Kategorien', Tags],
+  ['/backup', 'Backup', HardDriveDownload],
 ]
 const more: Item = ['/mehr', 'Mehr', Menu]
 
@@ -48,11 +51,13 @@ export function App() {
         <div className="mt-auto pt-4">{side(['/mehr', 'Einstellungen', Menu])}</div>
       </aside>
       <main className="mx-auto w-full max-w-6xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-28 md:px-8 md:py-8">
+        <Notices />
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/buchungen" element={<Transactions />} />
           <Route path="/vermoegen" element={<Assets />} />
           <Route path="/kategorien" element={<Categories />} />
+          <Route path="/backup" element={<Backup />} />
           <Route path="/mehr" element={<More />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
