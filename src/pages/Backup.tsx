@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useData } from '../data'
 import { createBackup, openBackup, restoreBackup, summarize, type Snapshot, type Summary } from '../db/backup'
 import { db } from '../db/db'
-import { postRecurring } from '../db/posting'
+import { postDue } from '../db/posting'
 import { formatDate, today } from '../lib/date'
 import { Button, Card, Field, Form, Modal, PageHeader, useToast } from '../ui/ui'
 
@@ -101,7 +101,7 @@ function ImportDialog({ file, onClose }: { file: { name: string; text: string };
       <Modal title="Daten ersetzen?" onClose={onClose}>
         <Form submit="Alle Daten ersetzen" extra={<Button onClick={onClose}>Abbrechen</Button>} onSubmit={async () => {
           await restoreBackup(snap)
-          await postRecurring()
+          await postDue()
           await db.meta.put({ key: 'lastBackupAt', value: snap.createdAt })
           onClose()
           toast('Backup eingespielt.')

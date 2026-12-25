@@ -24,7 +24,7 @@ test('Backup erstellen und auf leerem Gerät einspielen', async ({ page, browser
   await expect(other.getByText('Neueste Buchung')).toBeVisible()
   await other.getByRole('button', { name: 'Alle Daten ersetzen' }).click()
   await other.goto('./#/vermoegen')
-  await expect(other.getByText('987,50 €')).toBeVisible()
+  await expect(other.getByText('987,50 €').first()).toBeVisible()
 })
 
 test('startet offline und lädt nichts von fremden Servern', async ({ page, context }) => {

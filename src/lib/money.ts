@@ -51,7 +51,7 @@ export function parseNumber(input: string, dotIsDecimal = false): Decimal | null
 
 const grouped = (s: string, sep: string) => {
   const parts = s.split(sep)
-  return parts.length > 1 && /^\d{1,3}$/.test(parts[0]) && parts.slice(1).every((p) => /^\d{3}$/.test(p))
+  return parts.length > 1 && /^[1-9]\d{0,2}$/.test(parts[0]) && parts.slice(1).every((p) => /^\d{3}$/.test(p))
 }
 
 /** Liest einen Betrag in Cent. Mehr als zwei Nachkommastellen sind ungültig. */

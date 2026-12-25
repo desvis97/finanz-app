@@ -14,6 +14,7 @@ describe('Beträge', () => {
   ])('liest %s', (s, c) => expect(parseCents(s)).toBe(c))
   it.each(['', 'abc', '1,234', '1.2.3', '12,5,0', '-', '1.23,456.7', '1e5'])('lehnt „%s“ ab', (s) => expect(parseCents(s)).toBeNull())
   it('liest Punkt auf Wunsch als Dezimalzeichen', () => expect(parseNumber('1.234', true)!.toString()).toBe('1.234'))
+  it('hält 0.123 nicht für einen Tausenderpunkt', () => expect(parseNumber('0.123')!.toString()).toBe('0.123'))
   it('rechnet Werte ohne Fließkommafehler', () => {
     expect(valueCents('0.1', '0.35')).toBe(4) // 3,5 Cent kaufmännisch gerundet
     expect(valueCents('0.12345678', '98765.43')).toBe(1219326)

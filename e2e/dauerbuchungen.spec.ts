@@ -14,7 +14,7 @@ test('bucht Fälliges beim Öffnen nach und nur einmal', async ({ page }) => {
   await noOverflow(page)
   await page.clock.setFixedTime(new Date('2026-04-01T10:00:00'))
   await page.reload()
-  await expect(page.getByText('2 fällige Dauerbuchungen eingetragen.')).toBeVisible()
+  await expect(page.getByText('2 fällige Zahlungen eingetragen.')).toBeVisible()
   await page.reload()
   await page.goto('./#/buchungen')
   await expect(page.getByText('3 Buchungen')).toBeVisible()

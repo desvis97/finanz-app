@@ -13,7 +13,7 @@ import { RecurringPage } from './pages/RecurringPage'
 import { Notices } from './ui/Notices'
 import { TransactionForm } from './ui/TransactionForm'
 import { Button, cx, useToast } from './ui/ui'
-import { postRecurring } from './db/posting'
+import { postDue } from './db/posting'
 
 type Item = [to: string, label: string, icon: LucideIcon]
 const main: Item[] = [
@@ -38,8 +38,8 @@ export function App() {
   useEffect(() => {
     const run = async () => {
       if (document.visibilityState !== 'visible') return
-      const n = await postRecurring()
-      if (n) toast(n === 1 ? '1 fällige Dauerbuchung eingetragen.' : `${n} fällige Dauerbuchungen eingetragen.`)
+      const n = await postDue()
+      if (n) toast(n === 1 ? '1 fällige Zahlung eingetragen.' : `${n} fällige Zahlungen eingetragen.`)
     }
     void run()
     document.addEventListener('visibilitychange', run)
