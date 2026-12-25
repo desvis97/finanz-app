@@ -43,6 +43,8 @@ export interface Transaction {
   note?: string
   recurringId?: string
   importId?: string
+  /** Fingerabdruck der Bankzeile zur Dublettenerkennung */
+  importKey?: string
   securityId?: string
   tradeId?: string
   loanId?: string

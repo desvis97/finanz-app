@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { X } from 'lucide-react'
 import { formatEuro, formatPercent } from '../lib/money'
 
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
 const variants = {
@@ -171,8 +172,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       )}
       <div aria-live="polite">
         {t && (
-          <div ref={pop} popover="manual" className="fixed inset-x-4 top-auto bottom-24 z-50 mx-auto my-0 flex w-auto max-w-md items-center justify-between gap-3 rounded-xl bg-text px-4 py-2 text-bg shadow-lg md:bottom-6">
-            <span className="py-1.5">{t.text}</span>
+          <div ref={pop} popover="manual" className="fixed inset-x-4 top-[max(0.75rem,env(safe-area-inset-top))] bottom-auto z-50 mx-auto my-0 flex w-auto max-w-md items-center justify-between gap-3 rounded-xl bg-text px-4 py-2 text-bg shadow-lg md:top-auto md:bottom-6">
+            <button type="button" aria-label={`${t.text} Meldung schließen`} className="py-1.5 text-left" onClick={() => setT(null)}>{t.text}</button>
             {t.undo && <button type="button" className="min-h-10 shrink-0 px-2 font-semibold underline" onClick={async () => { await t.undo!(); setT(null) }}>Rückgängig</button>}
           </div>
         )}

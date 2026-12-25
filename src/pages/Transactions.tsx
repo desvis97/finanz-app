@@ -8,6 +8,8 @@ import { formatDate, formatDay, monthEnd, monthOf, monthStart, shiftMonth, today
 import { emptyFilter, filterTransactions, type TxFilter } from '../lib/filter'
 import { centsToInput, formatEuro } from '../lib/money'
 import { AccountSelect, categoryOptions, DateInput, Select } from '../ui/fields'
+import { suggestPattern } from '../lib/rules'
+import { RuleForm } from '../ui/RuleForm'
 import { TransactionForm } from '../ui/TransactionForm'
 import { TransactionRow, useTxText } from '../ui/TransactionRow'
 import { Button, Card, Empty, Field, Modal, PageHeader, useToast } from '../ui/ui'
@@ -21,6 +23,7 @@ export function Transactions() {
   const filter: TxFilter = { ...emptyFilter, ...Object.fromEntries(params) }
   const [open, setOpen] = useState(false)
   const [limit, setLimit] = useState(PAGE)
+  const [ruleFor, setRuleFor] = useState<Transaction | null>(null)
   const [edit, setEdit] = useState<Transaction | null>(null)
 
   const set = (patch: Partial<TxFilter>) => {
@@ -97,16 +100,17 @@ export function Transactions() {
           {list.length > limit && <div className="mt-4 text-center"><Button onClick={() => setLimit(limit + PAGE)}>Weitere {Math.min(PAGE, list.length - limit)} anzeigen</Button></div>}
         </Card>
       )}
-      {edit && <TransactionEditor t={edit} onClose={() => setEdit(null)} />}
+      {edit && <TransactionEditor t={edit} onClose={() => setEdit(null)} onCategoryChanged={setRuleFor} />}
+      {ruleFor && <RuleForm preset={{ pattern: suggestPattern(ruleFor.payee!), categoryId: ruleFor.categoryId! }} onClose={() => setRuleFor(null)} />}
     </>
   )
 }
 
 /** Normale Buchungen sind bearbeitbar; verknüpfte (Kredit, Wertpapier) werden nur angezeigt. */
-export function TransactionEditor({ t, onClose }: { t: Transaction; onClose: () => void }) {
+export function TransactionEditor({ t, onClose, onCategoryChanged }: { t: Transaction; onClose: () => void; onCategoryChanged?: (t: Transaction) => void }) {
   const text = useTxText()(t)
   const toast = useToast()
-  if (!t.tradeId && !t.loanId && !t.securityId) return <TransactionForm existing={t} onClose={onClose} />
+  if (!t.tradeId && !t.loanId && !t.securityId) return <TransactionForm existing={t} onClose={onClose} onCategoryChanged={onCategoryChanged} />
   return (
     <Modal title={text.title} onClose={onClose}>
       <p className="num text-2xl font-semibold">{formatEuro(t.amount)}</p>

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowLeftRight, CalendarSync, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, Tags, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, CalendarSync, FileUp, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, Tags, Wand2, type LucideIcon } from 'lucide-react'
 import { Dashboard } from './pages/Dashboard'
 import { Transactions } from './pages/Transactions'
 import { Assets } from './pages/Assets'
 import { Categories } from './pages/Categories'
 import { Backup } from './pages/Backup'
+import { Import } from './pages/Import'
+import { Rules } from './pages/Rules'
 import { More } from './pages/More'
 import { RecurringPage } from './pages/RecurringPage'
 import { Notices } from './ui/Notices'
@@ -21,7 +23,9 @@ const main: Item[] = [
 ]
 export const secondary: Item[] = [
   ['/dauerbuchungen', 'Dauerbuchungen', CalendarSync],
+  ['/import', 'CSV-Import', FileUp],
   ['/kategorien', 'Kategorien', Tags],
+  ['/regeln', 'Regeln', Wand2],
   ['/backup', 'Backup', HardDriveDownload],
 ]
 const more: Item = ['/mehr', 'Mehr', Menu]
@@ -72,6 +76,8 @@ export function App() {
           <Route path="/buchungen" element={<Transactions />} />
           <Route path="/vermoegen" element={<Assets />} />
           <Route path="/dauerbuchungen" element={<RecurringPage />} />
+          <Route path="/import" element={<Import />} />
+          <Route path="/regeln" element={<Rules />} />
           <Route path="/kategorien" element={<Categories />} />
           <Route path="/backup" element={<Backup />} />
           <Route path="/mehr" element={<More />} />
