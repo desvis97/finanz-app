@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatMonth, formatMonthShort } from '../lib/date'
 import { formatEuro } from '../lib/money'
 import { Button, Card } from './ui'
@@ -9,7 +9,7 @@ interface Series<T> { key: keyof T & string; label: string; color: string }
 
 const axisEuro = (max: number) => (c: number) => {
   const e = c / 100
-  return e !== 0 && max >= 1_000_000 ? `${(e / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tsd.` : e.toLocaleString('de-DE', { maximumFractionDigits: 0 })
+  return e !== 0 && max >= 1_000_000 ? `${(e / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}\u00a0Tsd.` : e.toLocaleString('de-DE', { maximumFractionDigits: 0 })
 }
 
 function Tip<T extends Row>({ active, payload, series }: { active?: boolean; payload?: readonly { payload: T }[]; series: Series<T>[] }) {
@@ -64,24 +64,6 @@ export function NetWorthChart({ rows }: { rows: { month: string; total: number }
           {rows.some((r) => r.total < 0) && <ReferenceLine y={0} stroke="var(--muted)" />}
           <Area type="linear" dataKey="total" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.1} isAnimationActive={false} dot={rows.length < 3} activeDot={{ r: 5, stroke: 'var(--surface)', strokeWidth: 2 }} />
         </AreaChart>
-      </ResponsiveContainer>
-    </ChartCard>
-  )
-}
-
-export function FlowChart({ rows, title = 'Einnahmen und Ausgaben' }: { rows: { month: string; income: number; expense: number }[]; title?: string }) {
-  const series: Series<{ month: string; income: number; expense: number }>[] = [{ key: 'income', label: 'Einnahmen', color: 'var(--series-1)' }, { key: 'expense', label: 'Ausgaben', color: 'var(--series-2)' }]
-  const max = Math.max(...rows.flatMap((r) => [r.income, r.expense]))
-  return (
-    <ChartCard title={title} rows={rows} series={series} summary={`Einnahmen und Ausgaben für ${rows.length} Monate, Werte in der Tabellenansicht`}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} margin={margin} barGap={2} barCategoryGap="25%">
-          <CartesianGrid vertical={false} stroke="var(--line)" />
-          <XAxis dataKey="month" tickFormatter={formatMonthShort} minTickGap={8} {...axis} />
-          <YAxis width={64} axisLine={false} tickFormatter={axisEuro(max)} {...axis} />
-          <Tooltip content={(p) => <Tip {...(p as object)} series={series} />} cursor={{ fill: 'var(--sunken)', opacity: 0.6 }} />
-          {series.map((s) => <Bar key={s.key} dataKey={s.key} fill={s.color} maxBarSize={20} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
-        </BarChart>
       </ResponsiveContainer>
     </ChartCard>
   )

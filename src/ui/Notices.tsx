@@ -9,9 +9,10 @@ import { Button } from './ui'
 
 /** Hinweise über der Seite: neue Version, fälliges Backup */
 export function Notices() {
-  const { meta, accounts, transactions } = useData()
+  const data = useData()
+  const { meta } = data
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW()
-  const hasData = accounts.length + transactions.length > 0 && !isDemo(accounts)
+  const hasData = data.items.length + data.assets.length + data.exemptions.length > 0 && !isDemo(data)
   const firstUse = meta.get('firstUseAt') as number | undefined
   useEffect(() => {
     if (!hasData || firstUse) return

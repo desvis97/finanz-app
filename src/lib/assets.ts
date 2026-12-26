@@ -1,0 +1,67 @@
+import type { Asset, AssetType, Exemption, Snapshot } from '../db/types'
+import { monthEnd, monthOf, shiftMonth, type ISODate } from './date'
+
+export type AssetClass = 'accounts' | 'securities' | 'crypto' | 'pensions' | 'other' | 'debts'
+export const classes: [AssetClass, string][] = [
+  ['accounts', 'Konten und Bargeld'], ['securities', 'Wertpapiere'], ['crypto', 'Krypto'], ['pensions', 'Vorsorge'], ['other', 'Sonstiges Vermögen'], ['debts', 'Kredite'],
+]
+/** `taxed`: Zinsen oder Erträge, für die ein Freistellungsauftrag sinnvoll ist */
+export const assetTypes: Record<AssetType, { label: string; cls: AssetClass; value: string; taxed?: boolean }> = {
+  giro: { label: 'Girokonto', cls: 'accounts', value: 'Kontostand' },
+  tagesgeld: { label: 'Tagesgeld', cls: 'accounts', value: 'Kontostand', taxed: true },
+  festgeld: { label: 'Festgeld', cls: 'accounts', value: 'Kontostand', taxed: true },
+  bargeld: { label: 'Bargeld', cls: 'accounts', value: 'Betrag' },
+  etf: { label: 'ETF', cls: 'securities', value: 'Kurswert', taxed: true },
+  aktie: { label: 'Aktie', cls: 'securities', value: 'Kurswert', taxed: true },
+  fonds: { label: 'Fonds', cls: 'securities', value: 'Kurswert', taxed: true },
+  krypto: { label: 'Krypto', cls: 'crypto', value: 'Kurswert' },
+  vorsorge: { label: 'Vorsorge', cls: 'pensions', value: 'Aktueller Wert' },
+  sonstige: { label: 'Sonstiges', cls: 'other', value: 'Aktueller Wert' },
+  kredit: { label: 'Kredit', cls: 'debts', value: 'Restschuld' },
+}
+
+/** Letzter Stand bis einschließlich `date` */
+export function latest(assetId: string, snapshots: Snapshot[], date: ISODate): Snapshot | undefined {
+  let best: Snapshot | undefined
+  for (const s of snapshots) if (s.assetId === assetId && s.date <= date && (!best || s.date > best.date)) best = s
+  return best
+}
+
+export interface AssetRow { asset: Asset; value: number; date?: ISODate }
+export const assetRows = (d: { assets: Asset[]; snapshots: Snapshot[] }, date: ISODate): AssetRow[] =>
+  d.assets.map((asset) => { const s = latest(asset.id, d.snapshots, date); return { asset, value: s?.value ?? 0, date: s?.date } })
+
+export interface NetWorth { by: Record<AssetClass, number>; assets: number; debts: number; total: number }
+export function netWorth(rows: AssetRow[]): NetWorth {
+  const by: NetWorth['by'] = { accounts: 0, securities: 0, crypto: 0, pensions: 0, other: 0, debts: 0 }
+  for (const r of rows) by[assetTypes[r.asset.type].cls] += r.value
+  const assets = by.accounts + by.securities + by.crypto + by.pensions + by.other
+  return { by, assets, debts: by.debts, total: assets - by.debts }
+}
+
+/** Nettovermögen je Monatsende, ab dem ersten erfassten Stand */
+export function history(d: { assets: Asset[]; snapshots: Snapshot[] }, today: ISODate, months = 24) {
+  const first = d.snapshots.reduce((a, s) => (s.date < a ? s.date : a), today)
+  const out: { month: string; total: number }[] = []
+  for (let i = months - 1; i >= 0; i--) {
+    const month = shiftMonth(monthOf(today), -i)
+    if (monthEnd(month) >= first) out.push({ month, total: netWorth(assetRows(d, i ? monthEnd(month) : today)).total })
+  }
+  return out
+}
+
+/** Vergleich von Institutsnamen ohne Rücksicht auf Groß- und Kleinschreibung */
+export const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('de') === b.trim().toLocaleLowerCase('de')
+
+/** Sparerpauschbetrag nach § 20 Abs. 9 EStG, seit 2023 */
+export const exemptionLimit = (joint: boolean) => (joint ? 200_000 : 100_000)
+export function exemptionStatus(d: { exemptions: Exemption[]; assets: Asset[]; snapshots: Snapshot[]; joint: boolean }, today: ISODate) {
+  const limit = exemptionLimit(d.joint)
+  const used = d.exemptions.reduce((s, e) => s + e.amount, 0)
+  const missing: string[] = []
+  for (const { asset, value } of assetRows(d, today)) {
+    const name = asset.institution
+    if (name && value > 0 && assetTypes[asset.type].taxed && ![...d.exemptions.map((e) => e.institution), ...missing].some((x) => sameName(x, name))) missing.push(name)
+  }
+  return { limit, used, free: limit - used, missing }
+}

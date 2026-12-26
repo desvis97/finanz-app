@@ -1,15 +1,14 @@
 # Finanzen
 
-Web-App für Einnahmen, Ausgaben, Vermögen und Schulden. Sie läuft auf Handy und PC, funktioniert offline und speichert alles **nur auf dem eigenen Gerät**: kein Server, kein Benutzerkonto, kein Tracking.
+Web-App für den Überblick über die eigenen Finanzen, bewusst **ohne einzelne Buchungen**. Sie läuft auf Handy und PC, funktioniert offline und speichert alles **nur auf dem eigenen Gerät**: kein Server, kein Benutzerkonto, kein Tracking.
 
 ## Funktionen
 
-- **Übersicht** mit Kennzahlen, die sich per Klick erklären und vorrechnen, Hinweisen und anstehenden Zahlungen
-- **Buchungen** mit Suche, Filtern, Kategorien und Rückgängig
-- **Dauerbuchungen** für Gehalt, Miete und Abos, mit Fixkostenübersicht
-- **CSV-Import** aus dem Online-Banking mit Dublettenprüfung, Regeln und Bankprofilen
-- **Vermögen**: Konten, Bargeld, Wertpapiere, Krypto, Kredite mit Tilgungsplan, Vorsorge
-- **Auswertungen** nach Monat und Jahr, **Export** als PDF, Excel oder CSV
+- **Übersicht** mit Kennzahlen, die sich per Klick erklären und vorrechnen
+- **Monatsplan**: Einnahmen, Fixkosten und Budgets, nach Art oder Kategorie, pro Monat oder Jahr
+- **Vermögen**: Konten, Wertpapiere, Krypto, Vorsorge und Kredite je Institut, jeder Stand mit Datum
+- **Freistellungsaufträge** je Institut, geprüft gegen den Sparerpauschbetrag (1.000 € oder 2.000 €)
+- **Export** als PDF, Excel oder CSV mit Exportdatum
 - **Backup**, mit Passwort verschlüsselt
 
 ## Entwickeln
@@ -55,22 +54,22 @@ Verschlüsselt wird mit AES-256-GCM, der Schlüssel entsteht per PBKDF2-SHA-256 
 
 ## Fachliche Regeln
 
-- Beträge sind ganze Cent, Stückzahlen und Kurse Dezimalzahlen.
-- Umbuchungen, Wertpapierkäufe und Tilgungen sind weder Einnahme noch Ausgabe. Zinsen, Gebühren und Steuern sind Ausgaben.
-- Der Anfangssaldo gilt zu Beginn des Stichtags. Ältere Buchungen ändern nur den Verlauf davor.
-- Einstandspreise folgen der Durchschnittsmethode ohne Gebühren. Für die Steuer sind sie nicht geeignet, dort gilt FIFO.
-- Kreditzinsen werden monatlich mit einem Zwölftel des Jahreszinses gerechnet. Die Bank kann um Cent-Beträge abweichen.
+- Beträge sind ganze Cent.
+- Der Monatsplan rechnet jeden Rhythmus auf Monat oder Jahr um (52 Wochen, 12 Monate, 4 Quartale, 2 Halbjahre).
+- Das Nettovermögen nutzt je Posten den letzten Stand bis zum jeweiligen Tag. Kredite zählen negativ.
+- Ein zweiter Stand am selben Tag ersetzt den ersten.
+- Daten aus der ersten Version (Einzelbuchungen) wandelt `src/db/migrate.ts` beim Öffnen und beim Einspielen alter Backups um.
 
 ## Aufbau
 
 | Ordner | Inhalt |
 |---|---|
 | `src/lib` | Rechenlogik ohne Oberfläche |
-| `src/db` | Datenbank, Backup, Import, automatische Buchungen |
+| `src/db` | Datenbank, Backup, Umwandlung alter Daten |
 | `src/export` | Export als PDF, Excel und CSV |
 | `src/pages`, `src/ui` | Seiten und Bausteine |
 | `tests`, `e2e` | Logik- und Browsertests |
 
 Schemaänderungen immer als neue Dexie-Version in `src/db/db.ts` ergänzen, `DB_VERSION` erhöhen und ältere Backups in `src/db/backup.ts` umwandeln.
 
-**Echte CSV-Dateien und Backups gehören nie ins Repository.** `.gitignore` schließt sie aus.
+**Echte Finanzdaten, Exporte und Backups gehören nie ins Repository.** `.gitignore` schließt sie aus.

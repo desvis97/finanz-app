@@ -9,3 +9,4 @@ playwright-report
 *.csv
 *.finanzbackup
 /daten/
+finanzen-export-*

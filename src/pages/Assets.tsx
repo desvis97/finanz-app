@@ -1,37 +1,203 @@
 import { useState } from 'react'
-import { Download } from 'lucide-react'
+import { Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useData } from '../data'
-import { today } from '../lib/date'
-import { formatEuro } from '../lib/money'
-import { netWorthAt } from '../lib/networth'
-import { ExportDialog } from '../ui/ExportDialog'
-import { Button, Card, PageHeader } from '../ui/ui'
-import { Accounts } from './Accounts'
-import { Loans } from './Loans'
-import { Pensions } from './Pensions'
-import { Securities } from './Securities'
+import { deleteAsset, saveSnapshots } from '../db/actions'
+import { db, newId } from '../db/db'
+import type { Asset, AssetType } from '../db/types'
+import { assetRows, assetTypes, classes, netWorth, sameName, type AssetRow } from '../lib/assets'
+import { formatDate, isValidDate, today } from '../lib/date'
+import { centsToInput, formatEuro, parseCents } from '../lib/money'
+import { DateInput, InstitutionInput, NumberInput, Select, TextInput } from '../ui/fields'
+import { Button, Card, Empty, Field, Form, Modal, PageHeader, Segmented, useToast } from '../ui/ui'
+
+const signed = (r: AssetRow) => (r.asset.type === 'kredit' ? -r.value : r.value)
+const stand = (r: AssetRow) => (r.date ? `Stand ${formatDate(r.date)}` : 'Noch kein Stand')
+/** Nur Konten dürfen im Minus sein. */
+const badValue = (type: AssetType, v: number | null) => v === null || (v < 0 && type !== 'giro')
+const dateError = (d: string) => !isValidDate(d) ? 'Bitte ein gültiges Datum eingeben' : d > today() && 'Das Datum liegt in der Zukunft'
 
 export function Assets() {
-  const data = useData()
-  const [exporting, setExporting] = useState(false)
-  const n = netWorthAt(data, today())
+  const d = useData()
+  const [view, setView] = useState<'class' | 'institution'>('class')
+  const [dialog, setDialog] = useState<{ type: 'new' | 'update' } | { type: 'detail' | 'edit'; id: string } | null>(null)
+  const rows = assetRows(d, today())
+  const net = netWorth(rows)
+  const close = () => setDialog(null)
+  const current = dialog && 'id' in dialog ? rows.find((r) => r.asset.id === dialog.id) : undefined
+
+  const groups: [string, AssetRow[]][] = view === 'class'
+    ? classes.map(([c, title]) => [title, rows.filter((r) => assetTypes[r.asset.type].cls === c)])
+    : [...rows.reduce((m, r) => {
+        const key = [...m.keys()].find((k) => sameName(k, r.asset.institution ?? '')) ?? r.asset.institution ?? ''
+        return m.set(key, [...(m.get(key) ?? []), r])
+      }, new Map<string, AssetRow[]>())].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'de'))).map(([k, r]) => [k || 'Ohne Institut', r])
   return (
     <>
-      <PageHeader title="Vermögen">{(n.assets !== 0 || n.debts !== 0) && <Button onClick={() => setExporting(true)}><Download size={18} aria-hidden /> Exportieren</Button>}</PageHeader>
-      <div className="space-y-4">
-        {(n.assets !== 0 || n.debts !== 0) && (
-          <Card>
-            <p className="text-sm text-muted">Nettovermögen</p>
-            <p className="num text-3xl font-semibold">{formatEuro(n.total)}</p>
-            <p className="num mt-1 flex flex-wrap gap-x-4 text-sm text-muted"><span>Vermögen {formatEuro(n.assets)}</span><span>Schulden {n.debts ? '−' : ''}{formatEuro(n.debts)}</span></p>
+      <PageHeader title="Vermögen">
+        {rows.length > 0 && <Button onClick={() => setDialog({ type: 'update' })}><RefreshCw size={18} aria-hidden /> Aktualisieren</Button>}
+        <Button variant="primary" onClick={() => setDialog({ type: 'new' })}><Plus size={18} aria-hidden /> Hinzufügen</Button>
+      </PageHeader>
+      {!rows.length ? (
+        <Card><Empty title="Noch keine Vermögenswerte" action={<Button variant="primary" onClick={() => setDialog({ type: 'new' })}>Ersten Wert hinzufügen</Button>}>Trage Kontostände, Wertpapiere, Vorsorge und Kredite mit ihrem aktuellen Wert ein. Später aktualisierst du nur noch die Stände.</Empty></Card>
+      ) : (
+        <>
+          <Card className="mb-4">
+            <p className="text-muted">Nettovermögen</p>
+            <p className="num text-3xl font-semibold tracking-tight">{formatEuro(net.total)}</p>
+            {net.debts > 0 && <p className="mt-1 text-sm text-muted">Vermögen {formatEuro(net.assets)}, Schulden {formatEuro(net.debts)}</p>}
           </Card>
-        )}
-        <Accounts />
-        <Securities />
-        <Loans />
-        <Pensions />
-      </div>
-      {exporting && <ExportDialog preset={{ only: 'assets' }} onClose={() => setExporting(false)} />}
+          <div className="mb-4 max-w-md"><Segmented label="Ansicht" value={view} onChange={setView} options={[['class', 'Nach Art'], ['institution', 'Nach Institut']]} /></div>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            {groups.filter(([, r]) => r.length).map(([title, list]) => (
+              <Card key={title} title={title} action={<span className="num font-semibold">{formatEuro(list.reduce((s, r) => s + signed(r), 0))}</span>}>
+                <ul className="divide-y divide-line">
+                  {[...list].sort((a, b) => b.value - a.value).map((r) => (
+                    <li key={r.asset.id}>
+                      <button type="button" onClick={() => setDialog({ type: 'detail', id: r.asset.id })} className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sunken">
+                        <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.asset.name}</span><span className="block truncate text-sm text-muted">{[assetTypes[r.asset.type].label, view === 'class' && r.asset.institution].filter(Boolean).join(' · ')}</span></span>
+                        <span className="text-right"><span className="num block font-medium">{formatEuro(signed(r))}</span><span className="num block text-sm text-muted">{stand(r)}</span></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+      {dialog?.type === 'new' && <AssetForm onClose={close} />}
+      {dialog?.type === 'update' && <UpdateAll rows={rows} onClose={close} />}
+      {dialog?.type === 'edit' && current && <AssetForm existing={current.asset} onClose={close} />}
+      {dialog?.type === 'detail' && current && <Detail row={current} onClose={close} onEdit={() => setDialog({ type: 'edit', id: current.asset.id })} />}
     </>
+  )
+}
+
+function AssetForm({ existing, onClose }: { existing?: Asset; onClose: () => void }) {
+  const toast = useToast()
+  const [type, setType] = useState<AssetType>(existing?.type ?? 'giro')
+  const [name, setName] = useState(existing?.name ?? '')
+  const [institution, setInstitution] = useState(existing?.institution ?? '')
+  const [value, setValue] = useState('')
+  const [date, setDate] = useState(today())
+  const [tried, setTried] = useState(false)
+  const cents = parseCents(value)
+  const t = assetTypes[type]
+  const save = async () => {
+    setTried(true)
+    if (!name.trim() || (!existing && (badValue(type, cents) || dateError(date)))) return
+    const id = existing?.id ?? newId()
+    await db.transaction('rw', db.assets, db.snapshots, async () => {
+      await db.assets.put({ id, name: name.trim(), type, institution: institution.trim() || undefined })
+      if (!existing) await saveSnapshots(date, [{ assetId: id, value: cents! }])
+    })
+    onClose()
+    toast('Gespeichert.')
+  }
+  const remove = async () => {
+    const undo = await deleteAsset(existing!)
+    onClose()
+    toast(`„${existing!.name}“ gelöscht.`, undo)
+  }
+  return (
+    <Modal title={existing ? `${existing.name} bearbeiten` : 'Vermögenswert hinzufügen'} onClose={onClose}>
+      <Form onSubmit={save} extra={existing && <Button variant="danger" onClick={remove}>Löschen</Button>}>
+        <Field label="Art"><Select value={type} onChange={setType} options={Object.entries(assetTypes).map(([k, v]) => [k as AssetType, v.label])} /></Field>
+        <Field label="Bezeichnung" error={tried && !name.trim() && 'Bitte eine Bezeichnung eingeben'}><TextInput value={name} onChange={setName} placeholder={t.cls === 'securities' ? 'z. B. MSCI World ETF' : 'z. B. Girokonto'} /></Field>
+        {type !== 'bargeld' && <Field label="Institut" hint="Bank, Broker oder Versicherung, bei der es liegt"><InstitutionInput value={institution} onChange={setInstitution} /></Field>}
+        {!existing && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={`${t.value} in €`} error={tried && badValue(type, cents) && 'Bitte einen Betrag eingeben'}><NumberInput value={value} onChange={setValue} /></Field>
+            <Field label="Stand vom" error={tried && dateError(date)}><DateInput value={date} onChange={setDate} max={today()} /></Field>
+          </div>
+        )}
+      </Form>
+    </Modal>
+  )
+}
+
+function Detail({ row, onClose, onEdit }: { row: AssetRow; onClose: () => void; onEdit: () => void }) {
+  const { snapshots } = useData()
+  const toast = useToast()
+  const { asset } = row
+  const t = assetTypes[asset.type]
+  const [value, setValue] = useState('')
+  const [date, setDate] = useState(today())
+  const [tried, setTried] = useState(false)
+  const cents = parseCents(value)
+  const own = snapshots.filter((s) => s.assetId === asset.id)
+  return (
+    <Modal title={asset.name} onClose={onClose}>
+      <p className="num text-3xl font-semibold">{formatEuro(signed(row))}</p>
+      <p className="mt-1 text-muted">{t.value} · {stand(row)}</p>
+      <p className="text-muted">{[t.label, asset.institution].filter(Boolean).join(' bei ')}</p>
+      <h3 className="mt-5 mb-2 font-semibold">Neuen Stand eintragen</h3>
+      <Form submit="Stand speichern" extra={<Button onClick={onEdit}>Bearbeiten</Button>} onSubmit={async () => {
+        setTried(true)
+        if (badValue(asset.type, cents) || dateError(date)) return
+        await saveSnapshots(date, [{ assetId: asset.id, value: cents! }])
+        onClose()
+        toast(`Stand vom ${formatDate(date)} gespeichert.`)
+      }}>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={`${t.value} in €`} error={tried && badValue(asset.type, cents) && 'Bitte einen Betrag eingeben'}><NumberInput value={value} onChange={setValue} placeholder={centsToInput(row.value)} autoFocus /></Field>
+          <Field label="Stand vom" error={tried && dateError(date)}><DateInput value={date} onChange={setDate} max={today()} /></Field>
+        </div>
+      </Form>
+      {own.length > 0 && (
+        <>
+          <h3 className="mt-6 font-semibold">Bisherige Stände</h3>
+          <ul className="divide-y divide-line">
+            {own.map((s) => (
+              <li key={s.id} className="flex items-center gap-3 py-1"><span className="num flex-1 text-muted">{formatDate(s.date)}</span><span className="num font-medium">{formatEuro(s.value)}</span>
+                <button type="button" aria-label={`Stand vom ${formatDate(s.date)} löschen`} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken" onClick={async () => { await db.snapshots.delete(s.id); toast('Stand gelöscht.', () => db.snapshots.put(s)) }}><Trash2 size={17} /></button></li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Modal>
+  )
+}
+
+/** Alle Stände in einem Rutsch; leere Felder bleiben unverändert. */
+function UpdateAll({ rows, onClose }: { rows: AssetRow[]; onClose: () => void }) {
+  const toast = useToast()
+  const [date, setDate] = useState(today())
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [tried, setTried] = useState(false)
+  const filled = rows.filter((r) => values[r.asset.id]?.trim())
+  const save = async () => {
+    setTried(true)
+    if (!filled.length) return toast('Bitte mindestens einen neuen Wert eintragen.')
+    if (dateError(date) || filled.some((r) => badValue(r.asset.type, parseCents(values[r.asset.id])))) return
+    await saveSnapshots(date, filled.map((r) => ({ assetId: r.asset.id, value: parseCents(values[r.asset.id])! })))
+    onClose()
+    toast(filled.length === 1 ? '1 Stand aktualisiert.' : `${filled.length} Stände aktualisiert.`)
+  }
+  return (
+    <Modal title="Stände aktualisieren" onClose={onClose}>
+      <Form onSubmit={save} submit="Stände speichern">
+        <Field label="Stand vom" error={tried && dateError(date)}><DateInput value={date} onChange={setDate} max={today()} /></Field>
+        <p className="text-sm text-muted">Trage nur ein, was sich geändert hat. Leere Felder behalten ihren bisherigen Stand.</p>
+        {classes.map(([c, title]) => {
+          const list = rows.filter((r) => assetTypes[r.asset.type].cls === c)
+          return list.length > 0 && (
+            <fieldset key={c} className="min-w-0">
+              <legend className="mb-1 font-semibold">{title}</legend>
+              {list.map((r) => {
+                const v = values[r.asset.id] ?? ''
+                const bad = tried && v.trim() !== '' && badValue(r.asset.type, parseCents(v))
+                return (
+                  <label key={r.asset.id} className="flex items-center gap-3 py-1.5">
+                    <span className="min-w-0 flex-1"><span className="block truncate">{r.asset.name}</span><span className={`block truncate text-sm ${bad ? 'text-loss' : 'text-muted'}`}>{bad ? 'Bitte einen gültigen Betrag eingeben' : [stand(r), r.asset.institution].filter(Boolean).join(' · ')}</span></span>
+                    <span className="w-36 shrink-0"><NumberInput className="text-right" value={v} placeholder={centsToInput(r.value)} onChange={(x) => setValues({ ...values, [r.asset.id]: x })} /></span>
+                  </label>
+                )
+              })}
+            </fieldset>
+          )
+        })}
+      </Form>
+    </Modal>
   )
 }

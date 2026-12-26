@@ -1,40 +1,24 @@
-import { db, newId } from './db'
-import type { Transaction } from './types'
+import { type ISODate } from '../lib/date'
+import type { Cents } from '../lib/money'
+import { db } from './db'
+import type { Asset, PlanItem } from './types'
 
-export type NewTransaction = Omit<Transaction, 'id' | 'createdAt'>
+/** Speichert Stände. Ein vorhandener Stand vom selben Tag wird ersetzt. */
+export const saveSnapshots = (date: ISODate, values: { assetId: string; value: Cents }[]) =>
+  db.snapshots.bulkPut(values.map((v) => ({ id: `${v.assetId}:${date}`, date, ...v })))
 
-export async function saveTransaction(data: NewTransaction, existing?: Transaction): Promise<Transaction> {
-  const t: Transaction = { ...data, id: existing?.id ?? newId(), createdAt: existing?.createdAt ?? Date.now() }
-  await db.transactions.put(t)
-  return t
-}
-
-/**
- * Löscht eine Buchung samt zusammengehöriger Buchungen (Kreditrate).
- * Gibt eine Funktion zurück, die alles wiederherstellt.
- */
-export async function deleteTransaction(t: Transaction): Promise<() => Promise<unknown>> {
-  return db.transaction('rw', db.transactions, async () => {
-    const all = t.groupId ? await db.transactions.where('groupId').equals(t.groupId).toArray() : [t]
-    await db.transactions.bulkDelete(all.map((x) => x.id))
-    return () => db.transactions.bulkPut(all)
+/** Löscht einen Vermögenswert samt Ständen; gibt das Rückgängigmachen zurück. */
+export const deleteAsset = (a: Asset): Promise<() => Promise<unknown>> =>
+  db.transaction('rw', db.assets, db.snapshots, async () => {
+    const own = await db.snapshots.where('assetId').equals(a.id).toArray()
+    await db.snapshots.bulkDelete(own.map((s) => s.id))
+    await db.assets.delete(a.id)
+    return () => db.transaction('rw', db.assets, db.snapshots, async () => { await db.assets.put(a); await db.snapshots.bulkPut(own) })
   })
-}
 
-export async function accountInUse(id: string): Promise<boolean> {
-  const tx = await db.transactions.where('accountId').equals(id).or('toAccountId').equals(id).count()
-  if (tx) return true
-  const uses = (x: { accountId?: string; toAccountId?: string }) => x.accountId === id || x.toAccountId === id
-  return (await db.recurring.filter(uses).count()) + (await db.trades.filter(uses).count()) + (await db.loans.filter(uses).count()) > 0
-}
-
-/** Löscht eine Kategorie mit Unterkategorien; betroffene Buchungen werden „Ohne Kategorie“. */
-export async function deleteCategory(id: string) {
-  await db.transaction('rw', db.categories, db.transactions, db.rules, db.recurring, async () => {
-    const ids = [id, ...(await db.categories.where('parentId').equals(id).primaryKeys())]
-    await db.transactions.where('categoryId').anyOf(ids).modify((t) => { delete t.categoryId })
-    await db.rules.where('categoryId').anyOf(ids).delete()
-    await db.recurring.filter((r) => !!r.categoryId && ids.includes(r.categoryId)).modify((r) => { delete r.categoryId })
-    await db.categories.bulkDelete(ids)
+/** Löscht eine Kategorie; betroffene Posten bleiben „Ohne Kategorie“ erhalten. */
+export const deleteCategory = (id: string) =>
+  db.transaction('rw', db.categories, db.items, async () => {
+    await db.items.filter((i: PlanItem) => i.categoryId === id).modify((i) => { delete i.categoryId })
+    await db.categories.delete(id)
   })
-}

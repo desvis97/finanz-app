@@ -11,12 +11,10 @@ test('Export als PDF, Excel und CSV, auch offline', async ({ page, context }, in
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await context.setOffline(true)
-  await page.goto('./#/buchungen')
+  await page.goto('./#/')
   for (const [label, ext, magic] of [['PDF', 'pdf', '%PDF'], ['Excel', 'xlsx', 'PK'], ['CSV', 'csv', '\ufeff"Finanz']]) {
     await page.getByRole('button', { name: 'Exportieren', exact: true }).click()
     await page.getByRole('button', { name: label, exact: true }).click()
-    await page.getByLabel('Zeitraum').selectOption('last')
-    await expect(page.getByRole('status')).toContainText(/\d+ Buchungen und Vermögenswerte/)
     await noOverflow(page)
     const dl = page.waitForEvent('download')
     await page.getByRole('button', { name: `Als ${label} speichern` }).click()

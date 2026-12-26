@@ -1,26 +1,27 @@
-import { formatDate } from '../lib/date'
 import { centsToInput } from '../lib/money'
-import { reportFacts, TITLE, type Report } from './report'
+import { TITLE, type Report } from './report'
 
 /** Texte, die mit =, +, - oder @ beginnen, würde Excel als Formel ausführen. */
 export const csvCell = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"`
 const euro = (c: number) => centsToInput(c).replace(/(\d)(?=(\d{3})+,)/g, '$1.')
 
 export function toCsv(r: Report): string {
-  const f = reportFacts(r)
-  const out: string[][] = [[csvCell(TITLE)], ['Exportiert am', csvCell(f.exported)]]
-  if (r.rows) {
-    out.push(['Zeitraum', csvCell(f.period)], ['Konto', csvCell(r.account)])
-    if (r.income !== null) out.push(['Einnahmen in €', euro(r.income)])
-    if (r.expense !== null) out.push(['Ausgaben in €', euro(-r.expense)])
-    if (f.surplus !== null) out.push(['Überschuss in €', euro(f.surplus)])
-    out.push([], ['BUCHUNGEN'], ['Datum', 'Art', 'Betrag in €', 'Kategorie', 'Konto', 'Empfänger', 'Notiz'])
-    for (const x of r.rows) out.push([formatDate(x.date), x.type, euro(x.amount), ...[x.category, x.account, x.payee, x.note].map(csvCell)])
+  const out: string[][] = [[csvCell(TITLE)], ['Exportiert am', csvCell(r.exported)]]
+  if (r.plan) {
+    out.push([], ['MONATSPLAN'], ['', 'Pro Monat in €', 'Pro Jahr in €'])
+    for (const [label, k] of [['Einnahmen', 'income'], ['Fixkosten', 'fixed'], ['Budgets', 'budget'], ['Übrig', 'left']] as const) out.push([label, euro(r.plan.month[k]), euro(r.plan.year[k])])
+    out.push([], ['Art', 'Bezeichnung', 'Kategorie', 'Rhythmus', 'Betrag in €', 'Pro Monat in €', 'Pro Jahr in €'])
+    for (const x of r.plan.sections.flatMap((s) => s.rows)) out.push([x.kind, csvCell(x.name), csvCell(x.category), x.rhythm, euro(x.amount), euro(x.month), euro(x.year)])
   }
   if (r.assets) {
-    out.push([], [csvCell(`VERMÖGENSWERTE am ${formatDate(r.assets.date)}`)], ['Bereich', 'Bezeichnung', 'Wert in €', 'Details'])
-    for (const g of r.assets.groups) for (const x of g.rows) out.push([csvCell(g.title), csvCell(x.name), euro(x.amount), csvCell(x.detail)])
-    out.push(['Nettovermögen', '', euro(r.assets.total)])
+    out.push([], ['VERMÖGEN'], ['Bereich', 'Bezeichnung', 'Art', 'Institut', 'Stand', 'Wert in €'])
+    for (const g of r.assets.groups) for (const x of g.rows) out.push([g.title, csvCell(x.name), x.type, csvCell(x.institution), x.date, euro(x.amount)])
+    out.push(['Nettovermögen', '', '', '', '', euro(r.assets.total)])
+  }
+  if (r.exemptions) {
+    out.push([], ['FREISTELLUNGSAUFTRÄGE'], ['Institut', 'Betrag in €'])
+    for (const x of r.exemptions.rows) out.push([csvCell(x.institution), euro(x.amount)])
+    out.push(['Verteilt', euro(r.exemptions.used)], ['Höchstbetrag', euro(r.exemptions.limit)], ['Noch frei', euro(r.exemptions.free)])
   }
   return '\ufeff' + out.map((l) => l.join(';')).join('\r\n') + '\r\n'
 }

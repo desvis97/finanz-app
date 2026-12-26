@@ -32,7 +32,7 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,ttf}'], maximumFileSizeToCacheInBytes: 4_000_000 },
       manifest: {
         name: 'Finanzen', short_name: 'Finanzen', lang: 'de',
-        description: 'Einnahmen, Ausgaben und Vermögen – nur auf deinem Gerät.',
+        description: 'Einnahmen, Fixkosten, Budgets und Vermögen – nur auf deinem Gerät.',
         display: 'standalone', start_url: './', scope: './', background_color: '#f4f5f2', theme_color: '#f4f5f2',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

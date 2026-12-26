@@ -1,10 +1,11 @@
 import { decrypt, encrypt, type Encrypted } from '../lib/crypto'
+import { migrate, OLD_TABLES, type OldTables } from './migrate'
 import { DATA_TABLES, dataTables, db as defaultDb, DB_VERSION, type DataTable, type FinanzDB } from './db'
 
 const FORMAT = 'finanz-app-backup'
 type Tables = Record<DataTable, { id: string }[]>
 export interface Snapshot { schema: number; createdAt: number; tables: Tables }
-export interface Summary { accounts: number; transactions: number; assets: number; lastBooking?: string }
+export interface Summary { items: number; assets: number; exemptions: number; lastValue?: string }
 
 async function readTables(d: FinanzDB): Promise<Tables> {
   return d.transaction('r', dataTables(d), async () => {
@@ -29,8 +30,15 @@ export async function openBackup(file: string, password: string): Promise<Snapsh
   try { text = await decrypt(e, password) } catch { throw new Error('Das Passwort stimmt nicht oder die Datei ist beschädigt.') }
   const snap = JSON.parse(text) as Snapshot
   if (snap.schema > DB_VERSION) throw new Error('Das Backup stammt aus einer neueren App-Version. Bitte aktualisiere die App zuerst.')
-  // Ältere Schemas hier umwandeln, sobald es DB_VERSION > 1 gibt.
-  for (const t of DATA_TABLES) if (!Array.isArray(snap.tables?.[t]) || snap.tables[t].some((r) => typeof r?.id !== 'string')) throw new Error('Die Backup-Datei ist unvollständig.')
+  const check = (names: readonly string[]) => {
+    const t = snap.tables as Record<string, { id: string }[]> | undefined
+    for (const n of names) if (!Array.isArray(t?.[n]) || t[n].some((r) => typeof r?.id !== 'string')) throw new Error('Die Backup-Datei ist unvollständig.')
+  }
+  if (snap.schema === 1) {
+    check(OLD_TABLES)
+    return { ...snap, schema: DB_VERSION, tables: migrate(snap.tables as unknown as OldTables) }
+  }
+  check(DATA_TABLES)
   return snap
 }
 
@@ -44,9 +52,9 @@ export async function restoreBackup(snap: Snapshot, d = defaultDb) {
   })
 }
 
-export function summarize(t: Pick<Tables, 'accounts' | 'transactions' | 'securities' | 'loans' | 'pensions'>): Summary {
-  const dates = (t.transactions as unknown as { date: string }[]).map((x) => x.date).sort()
-  return { accounts: t.accounts.length, transactions: t.transactions.length, assets: t.securities.length + t.loans.length + t.pensions.length, lastBooking: dates.at(-1) }
+export function summarize(t: Pick<Tables, 'items' | 'assets' | 'snapshots' | 'exemptions'>): Summary {
+  const dates = (t.snapshots as unknown as { date: string }[]).map((x) => x.date).sort()
+  return { items: t.items.length, assets: t.assets.length, exemptions: t.exemptions.length, lastValue: dates.at(-1) }
 }
 
 export const BACKUP_REMINDER_DAYS = 14

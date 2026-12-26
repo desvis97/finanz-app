@@ -2,23 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { backupDue, createBackup, openBackup, restoreBackup } from '../src/db/backup'
 import { DATA_TABLES, FinanzDB } from '../src/db/db'
 
-/** Je Tabelle mindestens ein Datensatz mit Umlauten, optionalen Feldern und Dezimaltexten */
+/** Je Tabelle mindestens ein Datensatz mit Umlauten und optionalen Feldern */
 async function filled(name: string) {
   const d = new FinanzDB(name)
-  await d.accounts.bulkAdd([{ id: 'a', name: 'Girokonto Müller 🏦', type: 'giro', openingBalance: -12345, openingDate: '2026-01-01', archived: false }, { id: 'b', name: 'Fest', type: 'festgeld', openingBalance: 1, openingDate: '2026-01-01', archived: true, interestRate: '2.75', maturityDate: '2028-02-29' }])
-  await d.transactions.bulkAdd([
-    { id: 't1', type: 'expense', amount: 1, date: '2026-02-01', accountId: 'a', categoryId: 'cat-wohnen', note: 'Zeile 1\nZeile "2"; €', createdAt: 1 },
-    { id: 't2', type: 'transfer', amount: 99_999_999_999, date: '2026-02-02', accountId: 'a', toAccountId: 'b', createdAt: 2 },
-  ])
-  await d.recurring.add({ id: 'r', name: 'Miete', type: 'expense', amount: 90000, accountId: 'a', rhythm: 'monthly', startDate: '2026-01-31', postedThrough: '2026-02-28', paused: false })
-  await d.rules.add({ id: 'ru', pattern: 'rewe', categoryId: 'cat-lebensmittel' })
-  await d.profiles.add({ id: 'p', name: 'Bank', header: ['Datum', 'Betrag'], mapping: { headerRow: 3, delimiter: ';', date: 0, amount: 1 } })
-  await d.imports.add({ id: 'i', accountId: 'a', fileName: 'umsätze.csv', count: 2, createdAt: 3 })
-  await d.securities.add({ id: 's', name: 'Welt-ETF', type: 'etf' })
-  await d.trades.add({ id: 'tr', securityId: 's', type: 'buy', date: '2026-01-05', quantity: '0.123456789012', price: '101.2345', fees: 100, taxes: 0 })
-  await d.valuations.add({ id: 's:2026-02-01', refId: 's', date: '2026-02-01', value: '99.99' })
-  await d.loans.add({ id: 'l', name: 'Auto', openingBalance: 1_000_000, openingDate: '2026-01-01', interestRate: '3.9', payment: 25000, nextPayment: '2026-01-15', autoBook: true })
-  await d.pensions.add({ id: 'pe', name: 'Riester', type: 'riester', contribution: 5000, rhythm: 'monthly', payoutKind: 'monthly' })
+  await d.items.bulkAdd([{ id: 'm', name: 'Miete "warm"; €', kind: 'fixed', amount: 90000, rhythm: 'monthly', categoryId: 'cat-wohnen' }, { id: 'g', name: 'Gehalt', kind: 'income', amount: 99_999_999_999, rhythm: 'yearly' }])
+  await d.assets.bulkAdd([{ id: 'a', name: 'Girokonto Müller 🏦', type: 'giro', institution: 'Bank' }, { id: 'b', name: 'Bargeld', type: 'bargeld' }])
+  await d.snapshots.add({ id: 'a:2026-02-01', assetId: 'a', date: '2026-02-01', value: -12345 })
+  await d.exemptions.add({ id: 'e', institution: 'Bank', amount: 80100 })
+  await d.settings.add({ id: 'exemptionMode', value: 'joint' })
   return d
 }
 const dump = async (d: FinanzDB) => Object.fromEntries(await Promise.all(DATA_TABLES.map(async (t) => [t, await d.table(t).toArray()])))
@@ -35,7 +26,7 @@ describe('Backup', () => {
   it('verrät im Klartext nichts und nutzt jedes Mal neues Salt', async () => {
     const d = await filled('klartext')
     const [x, y] = [await createBackup('passwort123', d), await createBackup('passwort123', d)]
-    expect(x).not.toMatch(/Müller|Miete|Riester|accounts/)
+    expect(x).not.toMatch(/Müller|Miete|assets/)
     expect(JSON.parse(x).salt).not.toBe(JSON.parse(y).salt)
     expect(JSON.parse(x).iterations).toBeGreaterThanOrEqual(600_000)
   })
@@ -52,7 +43,7 @@ describe('Backup', () => {
     const d = await filled('abbruch')
     const before = await dump(d)
     const snap = await openBackup(await createBackup('passwort123', d), 'passwort123')
-    snap.tables.pensions.push(snap.tables.pensions[0]) // doppelte ID
+    snap.tables.settings.push(snap.tables.settings[0]) // doppelte ID
     await expect(restoreBackup(snap, d)).rejects.toThrow()
     expect(await dump(d)).toEqual(before)
   })

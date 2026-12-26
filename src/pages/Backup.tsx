@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useData } from '../data'
 import { createBackup, openBackup, restoreBackup, summarize, type Snapshot, type Summary } from '../db/backup'
 import { db } from '../db/db'
-import { postDue } from '../db/posting'
 import { formatDate, today } from '../lib/date'
 import { Button, Card, Field, Form, Modal, PageHeader, useToast } from '../ui/ui'
 
@@ -101,7 +100,6 @@ function ImportDialog({ file, onClose }: { file: { name: string; text: string };
       <Modal title="Daten ersetzen?" onClose={onClose}>
         <Form submit="Alle Daten ersetzen" extra={<Button onClick={onClose}>Abbrechen</Button>} onSubmit={async () => {
           await restoreBackup(snap)
-          await postDue()
           await db.meta.put({ key: 'lastBackupAt', value: snap.createdAt })
           onClose()
           toast('Backup eingespielt.')
@@ -110,13 +108,13 @@ function ImportDialog({ file, onClose }: { file: { name: string; text: string };
           <table className="w-full text-sm">
             <thead><tr className="border-b border-line"><th /><th className="py-2 text-right font-medium">Dieses Gerät</th><th className="py-2 pl-2 text-right font-medium">Backup</th></tr></thead>
             <tbody className="divide-y divide-line">
-              {row('Neueste Buchung', (s) => (s.lastBooking ? formatDate(s.lastBooking) : '–'))}
-              {row('Buchungen', (s) => s.transactions)}
-              {row('Konten', (s) => s.accounts)}
-              {row('Wertpapiere, Kredite, Vorsorge', (s) => s.assets)}
+              {row('Neuester Stand', (s) => (s.lastValue ? formatDate(s.lastValue) : '–'))}
+              {row('Einnahmen, Fixkosten, Budgets', (s) => s.items)}
+              {row('Vermögenswerte und Kredite', (s) => s.assets)}
+              {row('Freistellungsaufträge', (s) => s.exemptions)}
             </tbody>
           </table>
-          {now.accounts + now.transactions + now.assets > 0 && <p className="rounded-lg bg-warn-soft p-3 text-warn">Die Daten auf diesem Gerät werden vollständig ersetzt. Das lässt sich nicht rückgängig machen. Erstelle im Zweifel vorher ein eigenes Backup.</p>}
+          {now.items + now.assets + now.exemptions > 0 && <p className="rounded-lg bg-warn-soft p-3 text-warn">Die Daten auf diesem Gerät werden vollständig ersetzt. Das lässt sich nicht rückgängig machen. Erstelle im Zweifel vorher ein eigenes Backup.</p>}
         </Form>
       </Modal>
     )

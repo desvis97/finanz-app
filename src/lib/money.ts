@@ -8,15 +8,11 @@ const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' 
 /** Echtes Minuszeichen, gleich breit wie das Plus */
 const minus = (s: string) => s.replace('-', '−')
 export const formatEuro = (c: Cents) => minus(eur.format((c === 0 ? 0 : c) / 100))
-export const formatSigned = (c: Cents) => (c > 0 ? '+' : '') + formatEuro(c)
 export const formatPercent = (ratio: number, digits = 1) =>
   minus(new Intl.NumberFormat('de-DE', { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(ratio))
-export const formatDecimal = (d: Decimal.Value, digits = 8) =>
-  new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits }).format(new Decimal(d).toString() as unknown as number)
 
 /** Cent als Eingabetext, z. B. 123456 → "1234,56" */
 export const centsToInput = (c: Cents) => new Decimal(c).div(100).toFixed(2).replace('.', ',')
-export const decimalToInput = (d: string) => d.replace('.', ',')
 
 /**
  * Liest eine Zahl in deutscher oder englischer Schreibweise.
@@ -64,5 +60,3 @@ export function parseCents(input: string): Cents | null {
 }
 
 export const roundCents = (d: Decimal) => d.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber() || 0
-/** Stückzahl × Kurs (EUR) in Cent */
-export const valueCents = (qty: Decimal.Value, price: Decimal.Value) => roundCents(new Decimal(qty).times(price).times(100))

@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { addAccount, addBooking, noOverflow } from './helpers'
+import { addAsset, noOverflow } from './helpers'
 
 test('Backup erstellen und auf leerem Gerät einspielen', async ({ page, browser }) => {
-  await addAccount(page, 'Giro', '1.000,00')
-  await addBooking(page, { amount: '12,50' })
+  await addAsset(page, 'Girokonto', 'Giro', 'Sparkasse', '987,50', '2026-06-01')
   await page.goto('./#/backup')
   await noOverflow(page)
   await page.getByRole('button', { name: 'Backup erstellen' }).click()
@@ -21,7 +20,7 @@ test('Backup erstellen und auf leerem Gerät einspielen', async ({ page, browser
   await expect(other.getByRole('alert')).toContainText('Passwort stimmt nicht')
   await other.getByLabel('Passwort').fill('geheim-genug-1')
   await other.getByRole('button', { name: 'Öffnen' }).click()
-  await expect(other.getByText('Neueste Buchung')).toBeVisible()
+  await expect(other.getByText('Neuester Stand')).toBeVisible()
   await other.getByRole('button', { name: 'Alle Daten ersetzen' }).click()
   await other.goto('./#/vermoegen')
   await expect(other.getByText('987,50 €').first()).toBeVisible()

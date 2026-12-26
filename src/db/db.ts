@@ -1,22 +1,18 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
 import type * as T from './types'
 import { defaultCategories } from './categories'
+import { migrate, OLD_TABLES, type OldTables } from './migrate'
 
-export const DB_VERSION = 1
+/** Stand des Datenmodells in Backups (unabhängig von der Dexie-Version) */
+export const DB_VERSION = 2
 
 export class FinanzDB extends Dexie {
-  accounts!: EntityTable<T.Account, 'id'>
+  items!: EntityTable<T.PlanItem, 'id'>
   categories!: EntityTable<T.Category, 'id'>
-  transactions!: EntityTable<T.Transaction, 'id'>
-  recurring!: EntityTable<T.Recurring, 'id'>
-  rules!: EntityTable<T.Rule, 'id'>
-  profiles!: EntityTable<T.ImportProfile, 'id'>
-  imports!: EntityTable<T.ImportRun, 'id'>
-  securities!: EntityTable<T.Security, 'id'>
-  trades!: EntityTable<T.Trade, 'id'>
-  valuations!: EntityTable<T.Valuation, 'id'>
-  loans!: EntityTable<T.Loan, 'id'>
-  pensions!: EntityTable<T.Pension, 'id'>
+  assets!: EntityTable<T.Asset, 'id'>
+  snapshots!: EntityTable<T.Snapshot, 'id'>
+  exemptions!: EntityTable<T.Exemption, 'id'>
+  settings!: EntityTable<T.Setting, 'id'>
   /** Nur für dieses Gerät, nicht im Backup */
   meta!: EntityTable<T.Meta, 'key'>
 
@@ -25,29 +21,27 @@ export class FinanzDB extends Dexie {
     // Schemaänderungen immer als neue version(n) mit upgrade() ergänzen, nie hier ändern.
     // Danach DB_VERSION erhöhen und in backup.ts ältere Stände umwandeln.
     this.version(1).stores({
-      accounts: 'id',
-      categories: 'id, parentId',
+      accounts: 'id', categories: 'id, parentId',
       transactions: 'id, date, accountId, toAccountId, categoryId, importId, recurringId, groupId, tradeId, loanId, securityId',
-      recurring: 'id',
-      rules: 'id, categoryId',
-      profiles: 'id',
-      imports: 'id',
-      securities: 'id',
-      trades: 'id, securityId',
-      valuations: 'id, refId',
-      loans: 'id',
-      pensions: 'id',
-      meta: 'key',
+      recurring: 'id', rules: 'id, categoryId', profiles: 'id', imports: 'id', securities: 'id', trades: 'id, securityId',
+      valuations: 'id, refId', loans: 'id', pensions: 'id', meta: 'key',
+    })
+    this.version(2).stores({ items: 'id', assets: 'id', snapshots: 'id, assetId', exemptions: 'id', settings: 'id' }).upgrade(async (tx) => {
+      const old = Object.fromEntries(await Promise.all(OLD_TABLES.map(async (t) => [t, await tx.table(t).toArray()]))) as unknown as OldTables
+      const next = migrate(old)
+      await tx.table('categories').clear()
+      for (const t of DATA_TABLES) await tx.table(t).bulkAdd(next[t])
+    })
+    this.version(3).stores({
+      categories: 'id',
+      ...Object.fromEntries(OLD_TABLES.filter((t) => t !== 'categories').map((t) => [t, null])),
     })
     this.on('populate', (tx) => tx.table('categories').bulkAdd(defaultCategories()))
   }
 }
 
 /** Alle Tabellen, die zum Datenbestand gehören (alles außer meta). */
-export const DATA_TABLES = [
-  'accounts', 'categories', 'transactions', 'recurring', 'rules', 'profiles',
-  'imports', 'securities', 'trades', 'valuations', 'loans', 'pensions',
-] as const
+export const DATA_TABLES = ['items', 'categories', 'assets', 'snapshots', 'exemptions', 'settings'] as const
 export type DataTable = (typeof DATA_TABLES)[number]
 
 export const db = new FinanzDB()

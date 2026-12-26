@@ -1,0 +1,89 @@
+import { strFromU8, unzipSync } from 'fflate'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { Data } from '../src/data'
+import { saveSnapshots } from '../src/db/actions'
+import { db, FinanzDB } from '../src/db/db'
+import { isDemo, loadDemo, removeDemo } from '../src/db/demo'
+import type { Exemption, PlanItem } from '../src/db/types'
+import { toCsv } from '../src/export/csv'
+import { buildReport } from '../src/export/report'
+import { toXlsx } from '../src/export/xlsx'
+import { assetRows, exemptionStatus, history, netWorth } from '../src/lib/assets'
+import { overview } from '../src/lib/overview'
+import { amountPer, plan } from '../src/lib/plan'
+
+const NOW = '2026-08-20'
+const load = async (d: FinanzDB): Promise<Data> => ({ items: await d.items.toArray(), categories: await d.categories.toArray(), assets: await d.assets.toArray(), snapshots: await d.snapshots.toArray(), exemptions: await d.exemptions.toArray(), joint: false, meta: new Map() })
+let data: Data
+const demo = new FinanzDB('demo')
+beforeAll(async () => { await loadDemo(demo, NOW); data = await load(demo) })
+const item = (p: Partial<PlanItem>): PlanItem => ({ id: Math.random().toString(), name: 'x', kind: 'fixed', amount: 12_000, rhythm: 'monthly', ...p })
+
+describe('Monatsplan', () => {
+  it.each([['weekly', 52_000, 624_000], ['monthly', 12_000, 144_000], ['quarterly', 4_000, 48_000], ['halfyearly', 2_000, 24_000], ['yearly', 1_000, 12_000]] as const)('rechnet %s um', (rhythm, m, y) => {
+    expect([amountPer(item({ rhythm }), 'month'), amountPer(item({ rhythm }), 'year')]).toEqual([m, y])
+  })
+  it('trennt Fixkosten und Budgets und gruppiert nach Kategorie', () => {
+    const cats = [{ id: 'w', name: 'Wohnen', sort: 0 }, { id: 'l', name: 'Leben', sort: 1 }]
+    const p = plan([item({ kind: 'income', amount: 100_000 }), item({ categoryId: 'w' }), item({ kind: 'budget', amount: 30_000, categoryId: 'l' }), item({ amount: 1_000, categoryId: 'l' }), item({ amount: 500, categoryId: 'gelöscht' })], cats, 'month')
+    expect(p).toMatchObject({ income: 100_000, fixed: 13_500, budget: 30_000, expense: 43_500, left: 56_500 })
+    expect(p.groups.map((g) => [g.name, g.fixed, g.budget])).toEqual([['Leben', 1_000, 30_000], ['Wohnen', 12_000, 0], ['Ohne Kategorie', 500, 0]])
+  })
+})
+
+describe('Vermögen', () => {
+  const assets = [{ id: 'g', name: 'Giro', type: 'giro' as const }, { id: 'e', name: 'ETF', type: 'etf' as const }, { id: 'k', name: 'Kredit', type: 'kredit' as const }]
+  const s = (assetId: string, date: string, value: number) => ({ id: `${assetId}:${date}`, assetId, date, value })
+  const snapshots = [s('g', '2026-06-10', 1_000), s('g', '2026-08-01', 1_500), s('e', '2026-07-31', 10_000), s('k', '2026-06-10', 4_000)]
+  it('nutzt je Posten den letzten Stand und zieht Kredite ab', () => {
+    expect(netWorth(assetRows({ assets, snapshots }, NOW))).toMatchObject({ assets: 11_500, debts: 4_000, total: 7_500 })
+    expect(history({ assets, snapshots }, NOW)).toEqual([{ month: '2026-06', total: -3_000 }, { month: '2026-07', total: 7_000 }, { month: '2026-08', total: 7_500 }])
+  })
+  it('ersetzt einen Stand vom selben Tag und behält ältere', async () => {
+    await saveSnapshots('2026-08-01', [{ assetId: 'z', value: 1 }])
+    await saveSnapshots('2026-08-01', [{ assetId: 'z', value: 2 }])
+    await saveSnapshots('2026-08-02', [{ assetId: 'z', value: 3 }])
+    expect((await db.snapshots.where('assetId').equals('z').sortBy('date')).map((x) => x.value)).toEqual([2, 3])
+  })
+})
+
+describe('Freistellungsaufträge', () => {
+  const e = (institution: string, amount: number): Exemption => ({ id: institution, institution, amount })
+  const assets = [{ id: '1', name: 'Tagesgeld', type: 'tagesgeld' as const, institution: 'Bank A' }, { id: '2', name: 'ETF', type: 'etf' as const, institution: ' bank b' }, { id: '3', name: 'Giro', type: 'giro' as const, institution: 'Bank C' }]
+  const snapshots = assets.map((a) => ({ id: a.id, assetId: a.id, date: NOW, value: 100 }))
+  it('prüft den Höchstbetrag und findet Institute ohne Auftrag', () => {
+    const d = { exemptions: [e('Bank B', 80_000), e('X', 30_000)], assets, snapshots }
+    expect(exemptionStatus({ ...d, joint: false }, NOW)).toEqual({ limit: 100_000, used: 110_000, free: -10_000, missing: ['Bank A'] })
+    expect(exemptionStatus({ ...d, joint: true }, NOW).free).toBe(90_000)
+  })
+})
+
+describe('Übersicht und Export', () => {
+  it('fasst die Beispieldaten schlüssig zusammen', () => {
+    const o = overview(data, NOW)
+    expect(o.plan.left).toBe(o.plan.income - o.plan.fixed - o.plan.budget)
+    expect(o.plan.groups.reduce((s, g) => s + g.total, 0)).toBe(o.plan.expense)
+    expect(o.history).toHaveLength(6)
+    expect(o.history.at(-1)!.total).toBe(o.net.total)
+    expect(o.hints.map((h) => h.to)).toEqual(['/freistellung'])
+    expect(overview(data, '2026-12-20').hints.at(-1)!.text).toContain('8 Stände sind älter')
+  })
+  it('exportiert passende Zahlen mit Exportdatum', () => {
+    const r = buildReport({ ...data, items: [...data.items, item({ name: '=1+1', categoryId: 'cat-wohnen' })] }, { plan: true, assets: true, exemptions: true }, NOW, new Date(2026, 7, 20, 14, 5))
+    for (const s of r.plan!.sections) expect(s.rows.reduce((n, x) => n + x.month, 0)).toBe(s.month)
+    expect(r.assets!.groups.reduce((n, g) => n + g.total, 0)).toBe(r.assets!.total)
+    const csv = toCsv(r)
+    expect(csv.split('\r\n').slice(0, 2)).toEqual(['\ufeff"Finanzübersicht"', 'Exportiert am;"20.08.2026, 14:05 Uhr"'])
+    expect(csv).toContain(`Fixkosten;"'=1+1";"Wohnen";Monatlich;120,00;120,00;1.440,00`)
+    const z = unzipSync(toXlsx(r))
+    expect([...strFromU8(z['xl/workbook.xml']).matchAll(/<sheet name="([^"]+)/g)].map((m) => m[1])).toEqual(['Übersicht', 'Monatsplan', 'Vermögen', 'Freistellung'])
+    for (const n of [1, 2, 3, 4]) expect(strFromU8(z[`xl/worksheets/sheet${n}.xml`])).toContain('Exportiert am 20.08.2026, 14:05 Uhr')
+  })
+  it('entfernt nur Beispiele', async () => {
+    await demo.items.add(item({ id: 'eigen' }))
+    await removeDemo(demo)
+    const d = await load(demo)
+    expect(isDemo(d)).toBe(false)
+    expect([d.items.length, d.assets.length, d.snapshots.length, d.exemptions.length]).toEqual([1, 0, 0, 0])
+  })
+})

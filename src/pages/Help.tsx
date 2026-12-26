@@ -5,22 +5,30 @@ import { Card, PageHeader } from '../ui/ui'
 const a = 'font-medium text-accent underline'
 const sections: [string, [string, ReactNode][]][] = [
   ['Loslegen', [
-    ['Wie richte ich die App ein?', <>Lege unter <Link className={a} to="/vermoegen">Vermögen</Link> deine Konten mit dem heutigen Stand an. Richte dann Gehalt, Miete und Abos als <Link className={a} to="/dauerbuchungen">Dauerbuchungen</Link> ein. Den Rest erfasst du über das Plus oder per <Link className={a} to="/import">CSV-Import</Link>.</>],
+    ['Wie richte ich die App ein?', <>Trage im <Link className={a} to="/plan">Monatsplan</Link> Einnahmen, Fixkosten und Budgets ein. Lege dann unter <Link className={a} to="/vermoegen">Vermögen</Link> Konten, Wertpapiere und Kredite mit ihrem aktuellen Wert an und ergänze deine <Link className={a} to="/freistellung">Freistellungsaufträge</Link>.</>],
     ['Wie installiere ich die App?', <>iPhone: in Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen. Android: im Browsermenü „App installieren“ wählen. PC: auf das Installationssymbol in der Adressleiste klicken. Danach startet die App auch ohne Internet.</>],
-    ['Was ist der Stichtag beim Konto?', 'Der Anfangssaldo gilt am Morgen dieses Tages. Buchungen ab dem Stichtag verändern den Kontostand. Ältere Buchungen, etwa aus einem Import, ändern nur den Verlauf davor.'],
   ]],
-  ['Buchen', [
-    ['Wann ist etwas eine Umbuchung?', 'Immer wenn Geld nur den Platz wechselt: vom Girokonto aufs Tagesgeld, in ein Wertpapier oder in die Tilgung eines Kredits. Umbuchungen zählen nie als Einnahme oder Ausgabe.'],
-    ['Wie vermeide ich doppelte Buchungen beim Import?', 'Die App vergleicht jede Zeile mit vorhandenen Buchungen und wählt mögliche Dubletten ab. Du entscheidest in der Vorschau. Einen ganzen Import kannst du später rückgängig machen.'],
-    ['Warum taucht meine Kreditrate zweimal auf?', 'Jede Rate besteht aus Zinsen und Tilgung. Nur die Zinsen sind eine Ausgabe, die Tilgung senkt deine Restschuld.'],
+  ['Monatsplan', [
+    ['Was ist der Unterschied zwischen Fixkosten und Budget?', 'Fixkosten stehen fest, zum Beispiel Miete oder Versicherung. Ein Budget ist der Betrag, den du für einen Bereich höchstens ausgeben möchtest, zum Beispiel für Lebensmittel.'],
+    ['Wie zählen jährliche Zahlungen?', 'Die App rechnet jeden Betrag auf den Monat um. 120 € im Jahr zählen also mit 10 € im Monat.'],
+    ['Wo trage ich einen Sparplan ein?', 'Als Fixkosten in der Kategorie „Sparen & Investieren“. „Übrig“ zeigt dann, was darüber hinaus bleibt.'],
+  ]],
+  ['Vermögen', [
+    ['Wie halte ich mein Vermögen aktuell?', 'Tippe unter „Vermögen“ auf „Aktualisieren“ und trage die neuen Werte ein. Einmal im Monat genügt. Jeder Stand wird mit Datum gespeichert, daraus entsteht der Vermögensverlauf.'],
+    ['Welchen Wert trage ich bei Wertpapieren ein?', 'Den aktuellen Kurswert der gesamten Position in Euro, so wie ihn dein Depot anzeigt. Stückzahl und Kaufpreis brauchst du nicht.'],
+    ['Was mache ich nach einem Verkauf?', 'Trage 0 € als neuen Stand ein, dann bleibt der Verlauf erhalten. Löschst du den Eintrag, verschwindet er auch aus dem Verlauf.'],
+  ]],
+  ['Freistellungsaufträge', [
+    ['Was ist der Höchstbetrag?', '1.000 € im Jahr für Einzelpersonen und 2.000 € für zusammen veranlagte Ehepaare und Lebenspartner. Du kannst ihn beliebig auf mehrere Banken verteilen.'],
+    ['Meldet die App etwas an meine Bank?', 'Nein. Sie zeigt nur, was du einträgst. Erteilen und ändern musst du den Auftrag direkt bei der Bank.'],
   ]],
   ['Exportieren', [
-    ['Wie exportiere ich meine Einträge?', 'Unter „Buchungen“, „Auswertungen“ und „Vermögen“ findest du „Exportieren“. Dort wählst du PDF, Excel oder CSV sowie Inhalt und Zeitraum. Das Exportdatum steht in jeder Datei.'],
+    ['Wie exportiere ich meine Übersicht?', 'Tippe auf der Übersicht auf „Exportieren“ und wähle PDF, Excel oder CSV. Das Exportdatum steht in jeder Datei.'],
     ['Ist ein Export ein Backup?', 'Nein. Ein Export ist zum Lesen und Weiterverarbeiten gedacht und lässt sich nicht wieder einspielen. Zum Sichern und Übertragen brauchst du ein Backup.'],
   ]],
   ['Daten und Sicherheit', [
     ['Wo liegen meine Daten?', 'Nur im Speicher dieses Browsers auf diesem Gerät. Die App überträgt keine Finanzdaten, nutzt keine Cookies zur Auswertung und bindet keine fremden Dienste ein. Beim Aufruf der Seite verarbeitet der Hosting-Anbieter wie bei jeder Website technische Daten, etwa die IP-Adresse.'],
-    ['Wie kommen meine Daten auf ein anderes Gerät?', <>Erstelle auf dem einen Gerät ein <Link className={a} to="/backup">Backup</Link> und spiele es auf dem anderen ein. Das ersetzt dort alle Daten, ein automatischer Abgleich findet nicht statt. Am besten erfasst du deshalb auf einem Hauptgerät.</>],
+    ['Wie kommen meine Daten auf ein anderes Gerät?', <>Erstelle auf dem einen Gerät ein <Link className={a} to="/backup">Backup</Link> und spiele es auf dem anderen ein. Das ersetzt dort alle Daten, ein automatischer Abgleich findet nicht statt. Am besten pflegst du deine Daten deshalb auf einem Hauptgerät.</>],
     ['Was passiert, wenn ich mein Gerät verliere?', 'Dann sind die Daten ohne Backup verloren. Auch das Löschen der Browserdaten entfernt sie. Bewahre Backups deshalb an einem zweiten Ort auf und merke dir das Passwort.'],
     ['Sind die Daten auf dem Gerät verschlüsselt?', 'Die Backup-Datei ist verschlüsselt. Der Bestand in der App selbst ist nur so gut geschützt wie dein Gerät. Nutze eine Bildschirmsperre und teile dein Benutzerkonto nicht.'],
   ]],
