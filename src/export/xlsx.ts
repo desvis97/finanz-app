@@ -129,6 +129,19 @@ export function toXlsx(r: Report): Uint8Array {
     a.rows.push([text('Nettovermögen', strong), ...['', '', '', '', ''].map((v) => text(v, strong)), amount(r.assets.total, strong)])
     sheets.push({ name: 'Vermögen', widths: [34, 16, 30, 12, 18, 14, 18], ...a, landscape: true })
   }
+  if (r.goals) {
+    const g = banner('Sparziele', sub, 7)
+    g.rows.push(header(['Bezeichnung', 'Zielbetrag', 'Gespart', 'Fortschritt', 'Fehlt', 'Bis', 'Nötig im Monat'], [1, 2, 3, 4, 5, 6]))
+    const start = g.rows.length + 1
+    for (const x of r.goals.rows) g.rows.push([text(x.name), amount(x.target), amount(x.saved), { v: x.ratio, s: { format: '0%', align: 'right', line: true } }, amount(x.missing), text(x.due, { align: 'right' }), x.monthly === null ? text(x.note, { align: 'right', color: MUTED }) : amount(x.monthly, { bold: true })])
+    const bars = [`D${start}:D${g.rows.length}`]
+    if (r.goals.balance.length) {
+      g.rows.push([], header(['Vergleich mit dem Monatsplan', 'Betrag'], [1]))
+      for (const x of r.goals.balance) g.rows.push([text(x.label), amount(x.value)])
+      if (r.goals.verdict) g.rows.push([], [{ v: r.goals.verdict, s: { bold: true } }])
+    }
+    sheets.push({ name: 'Sparziele', widths: [40, 16, 16, 14, 16, 14, 18], ...g, bars, landscape: true })
+  }
   if (r.exemptions) {
     const f = banner('Freistellungsaufträge', sub, 2)
     f.rows.push(header(['Institut', 'Betrag'], [1]))

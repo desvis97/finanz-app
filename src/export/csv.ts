@@ -18,6 +18,12 @@ export function toCsv(r: Report): string {
     for (const g of r.assets.groups) for (const x of g.rows) out.push([g.title, csvCell(x.name), x.type, csvCell(x.institution), x.rate, x.until, x.date, euro(x.amount)])
     out.push(['Nettovermögen', '', '', '', '', '', '', euro(r.assets.total)])
   }
+  if (r.goals) {
+    out.push([], ['SPARZIELE'], ['Bezeichnung', 'Zielbetrag in €', 'Gespart in €', 'Fortschritt in %', 'Fehlt in €', 'Bis', 'Nötig im Monat in €', 'Hinweis'])
+    for (const x of r.goals.rows) out.push([csvCell(x.name), euro(x.target), euro(x.saved), String(Math.round(x.ratio * 100)), euro(x.missing), x.due, x.monthly === null ? '' : euro(x.monthly), x.note])
+    for (const x of r.goals.balance) out.push([x.label, euro(x.value)])
+    if (r.goals.verdict) out.push([csvCell(r.goals.verdict)])
+  }
   if (r.exemptions) {
     out.push([], ['FREISTELLUNGSAUFTRÄGE'], ['Institut', 'Betrag in €'])
     for (const x of r.exemptions.rows) out.push([csvCell(x.institution), euro(x.amount)])

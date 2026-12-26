@@ -158,15 +158,28 @@ describe('Übersicht und Export', () => {
     expect(tips(data, overview(data, '2026-12-10'), '2026-12-10').map((t) => t.text).join()).toContain('8 Stände sind älter')
   })
   it('exportiert passende Zahlen mit Exportdatum', () => {
-    const r = buildReport({ ...data, items: [...data.items, item({ name: '=1+1', categoryId: 'cat-wohnen' })] }, { plan: true, assets: true, exemptions: true }, NOW, new Date(2026, 7, 20, 14, 5))
+    const r = buildReport({ ...data, items: [...data.items, item({ name: '=1+1', categoryId: 'cat-wohnen' })] }, { plan: true, assets: true, exemptions: true, goals: true }, NOW, new Date(2026, 7, 20, 14, 5))
     for (const s of r.plan!.sections) expect(s.rows.reduce((n, x) => n + x.month, 0)).toBe(s.month)
     expect(r.assets!.groups.reduce((n, g) => n + g.total, 0)).toBe(r.assets!.total)
     const csv = toCsv(r)
     expect(csv.split('\r\n').slice(0, 2)).toEqual(['\ufeff"Finanzübersicht"', 'Exportiert am;"20.08.2026, 14:05 Uhr"'])
     expect(csv).toContain(`Fixkosten;"'=1+1";"Wohnen";Monatlich;120,00;120,00;1.440,00`)
     const z = unzipSync(toXlsx(r))
-    expect([...strFromU8(z['xl/workbook.xml']).matchAll(/<sheet name="([^"]+)/g)].map((m) => m[1])).toEqual(['Übersicht', 'Monatsplan', 'Vermögen', 'Freistellung'])
-    for (const n of [1, 2, 3, 4]) expect(strFromU8(z[`xl/worksheets/sheet${n}.xml`])).toContain('Exportiert am 20.08.2026, 14:05 Uhr')
+    expect([...strFromU8(z['xl/workbook.xml']).matchAll(/<sheet name="([^"]+)/g)].map((m) => m[1])).toEqual(['Übersicht', 'Monatsplan', 'Vermögen', 'Sparziele', 'Freistellung'])
+    for (const n of [1, 2, 3, 4, 5]) expect(strFromU8(z[`xl/worksheets/sheet${n}.xml`])).toContain('Exportiert am 20.08.2026, 14:05 Uhr')
+  })
+  it('exportiert Sparziele mit Abgleich, Planzahlen aber nur zusammen mit dem Plan', () => {
+    const all = { plan: true, assets: true, exemptions: true, goals: true }
+    const csv = (o: Partial<typeof all>, d = data) => toCsv(buildReport(d, { ...all, ...o }, NOW))
+    expect(csv({})).toContain('"Urlaub";2.000,00;600,00;30;1.400,00;31.03.2027;200,00;')
+    expect(csv({})).toContain('"Notgroschen";12.000,00;9.450,00;78;2.550,00;31.08.2027;212,50;')
+    expect(csv({})).toContain('Nötig für die Ziele im Monat;412,50')
+    expect(csv({})).toMatch(/"Das reicht\. Danach bleiben noch 580,79\s€ im Monat\."/)
+    expect(csv({ plan: false })).not.toMatch(/Übrig im Monat|Das reicht/)
+    expect(csv({ goals: false })).not.toContain('SPARZIELE')
+    expect(buildReport({ ...data, goals: [] }, all, NOW).goals).toBeNull()
+    const done = buildReport({ ...data, goals: [{ id: '1', name: 'A', target: 100, saved: 100 }, { id: '2', name: 'B', target: 100, saved: 0, due: '2026-01-01' }] }, all, NOW).goals!
+    expect([done.rows.map((x) => x.note), done.balance, done.verdict]).toEqual([['Datum vorbei', 'Erreicht'], [], ''])
   })
   it('entfernt nur Beispiele', async () => {
     await demo.items.add(item({ id: 'eigen' }))

@@ -32,7 +32,7 @@ const sections: [string, [string, ReactNode][]][] = [
     ['Meldet die App etwas an meine Bank?', 'Nein. Sie zeigt nur, was du einträgst. Erteilen und ändern musst du den Auftrag direkt bei der Bank.'],
   ]],
   ['Exportieren', [
-    ['Wie exportiere ich meine Übersicht?', 'Tippe auf der Übersicht auf „Exportieren“ und wähle PDF, Excel oder CSV. Das Exportdatum steht in jeder Datei.'],
+    ['Wie exportiere ich meine Übersicht?', 'Tippe auf der Übersicht auf „Exportieren“ und wähle PDF, Excel oder CSV. Du bestimmst, welche Bereiche hineinkommen. Das Exportdatum steht in jeder Datei. Der Vergleich deiner Sparziele mit dem Monatsplan ist nur dabei, wenn du auch Einnahmen, Fixkosten und Budgets auswählst.'],
     ['Ist ein Export ein Backup?', 'Nein. Ein Export ist zum Lesen und Weiterverarbeiten gedacht und lässt sich nicht wieder einspielen. Zum Sichern und Übertragen brauchst du ein Backup.'],
   ]],
   ['Daten und Sicherheit', [

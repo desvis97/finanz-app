@@ -39,7 +39,7 @@ export async function toPdf(r: Report): Promise<Uint8Array> {
 
   doc.setFillColor(...GREEN).rect(0, 0, 210, 34, 'F')
   put(TITLE, M, 16, 20, [255, 255, 255], true)
-  put([r.plan && 'Monatsplan', r.assets && 'Vermögen', r.exemptions && 'Freistellungsaufträge'].filter(Boolean).join(' · '), M, 25, 10, [255, 255, 255])
+  put([r.plan && 'Monatsplan', r.assets && 'Vermögen', r.goals && 'Sparziele', r.exemptions && 'Freistellungsaufträge'].filter(Boolean).join(' · '), M, 25, 10, [255, 255, 255])
   put('Exportiert am', 210 - M, 15, 8, SOFT, false, 'right')
   put(r.exported, 210 - M, 21, 10, [255, 255, 255], true, 'right')
   let y = 44
@@ -121,6 +121,24 @@ export async function toPdf(r: Report): Promise<Uint8Array> {
       y -= 5
     }
     table({ body: [['Nettovermögen', formatEuro(r.assets.total)]], bodyStyles: { fontStyle: 'bold', fontSize: 10, fillColor: SOFT }, columnStyles: { 1: right } })
+  }
+
+  if (r.goals) {
+    const g = r.goals
+    heading('Sparziele', 40)
+    table({
+      head: [['Bezeichnung', ...['Ziel', 'Gespart', '', 'Fehlt', 'Bis', 'Nötig im Monat'].map((content) => ({ content, styles: right }))]],
+      body: g.rows.map((x) => [x.name, formatEuro(x.target), formatEuro(x.saved), formatPercent(x.ratio, 0), formatEuro(x.missing), x.due, x.monthly === null ? x.note : formatEuro(x.monthly)]),
+      columnStyles: { 1: { ...right, cellWidth: 27 }, 2: { ...right, cellWidth: 27 }, 3: { ...right, cellWidth: 15, textColor: MUTED }, 4: { ...right, cellWidth: 27 }, 5: { ...right, cellWidth: 22, textColor: MUTED }, 6: { ...right, cellWidth: 28, fontStyle: 'bold' } },
+    })
+    if (g.balance.length) {
+      y -= 4
+      table({
+        body: g.balance.map((x) => [x.label, formatEuro(x.value)]),
+        ...(g.verdict && { foot: [[{ content: g.verdict, colSpan: 2 }]], ...total }),
+        columnStyles: { 0: { textColor: MUTED }, 1: { ...right, cellWidth: 40 } }, didParseCell: redNegative(1, g.balance.map((x) => x.value)),
+      })
+    }
   }
 
   if (r.exemptions) {
