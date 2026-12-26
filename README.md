@@ -9,7 +9,7 @@ Web-App für Einnahmen, Ausgaben, Vermögen und Schulden. Sie läuft auf Handy u
 - **Dauerbuchungen** für Gehalt, Miete und Abos, mit Fixkostenübersicht
 - **CSV-Import** aus dem Online-Banking mit Dublettenprüfung, Regeln und Bankprofilen
 - **Vermögen**: Konten, Bargeld, Wertpapiere, Krypto, Kredite mit Tilgungsplan, Vorsorge
-- **Auswertungen** nach Monat und Jahr, Export als CSV
+- **Auswertungen** nach Monat und Jahr, **Export** als PDF, Excel oder CSV
 - **Backup**, mit Passwort verschlüsselt
 
 ## Entwickeln
@@ -67,6 +67,7 @@ Verschlüsselt wird mit AES-256-GCM, der Schlüssel entsteht per PBKDF2-SHA-256 
 |---|---|
 | `src/lib` | Rechenlogik ohne Oberfläche |
 | `src/db` | Datenbank, Backup, Import, automatische Buchungen |
+| `src/export` | Export als PDF, Excel und CSV |
 | `src/pages`, `src/ui` | Seiten und Bausteine |
 | `tests`, `e2e` | Logik- und Browsertests |
 

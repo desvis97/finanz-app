@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search, SlidersHorizontal } from 'lucide-react'
+import { Download, Search, SlidersHorizontal } from 'lucide-react'
 import { useData } from '../data'
 import { deleteTransaction } from '../db/actions'
 import type { Transaction, TxType } from '../db/types'
@@ -9,6 +9,7 @@ import { emptyFilter, filterTransactions, type TxFilter } from '../lib/filter'
 import { centsToInput, formatEuro } from '../lib/money'
 import { AccountSelect, categoryOptions, DateInput, Select } from '../ui/fields'
 import { suggestPattern } from '../lib/rules'
+import { ExportDialog } from '../ui/ExportDialog'
 import { RuleForm } from '../ui/RuleForm'
 import { TransactionForm } from '../ui/TransactionForm'
 import { TransactionRow, useTxText } from '../ui/TransactionRow'
@@ -24,6 +25,7 @@ export function Transactions() {
   const [open, setOpen] = useState(false)
   const [limit, setLimit] = useState(PAGE)
   const [ruleFor, setRuleFor] = useState<Transaction | null>(null)
+  const [exporting, setExporting] = useState(false)
   const [edit, setEdit] = useState<Transaction | null>(null)
 
   const set = (patch: Partial<TxFilter>) => {
@@ -51,7 +53,7 @@ export function Transactions() {
 
   return (
     <>
-      <PageHeader title="Buchungen" />
+      <PageHeader title="Buchungen">{data.transactions.length > 0 && <Button onClick={() => setExporting(true)}><Download size={18} aria-hidden /> Exportieren</Button>}</PageHeader>
       <Card className="mb-4">
         <div className="flex gap-2">
           <div className="relative flex-1">
@@ -100,6 +102,7 @@ export function Transactions() {
           {list.length > limit && <div className="mt-4 text-center"><Button onClick={() => setLimit(limit + PAGE)}>Weitere {Math.min(PAGE, list.length - limit)} anzeigen</Button></div>}
         </Card>
       )}
+      {exporting && <ExportDialog preset={{ from: filter.from || undefined, to: filter.to || undefined, accountId: filter.accountId }} onClose={() => setExporting(false)} />}
       {edit && <TransactionEditor t={edit} onClose={() => setEdit(null)} onCategoryChanged={setRuleFor} />}
       {ruleFor && <RuleForm preset={{ pattern: suggestPattern(ruleFor.payee!), categoryId: ruleFor.categoryId! }} onClose={() => setRuleFor(null)} />}
     </>

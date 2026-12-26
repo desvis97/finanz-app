@@ -14,6 +14,10 @@ const sections: [string, [string, ReactNode][]][] = [
     ['Wie vermeide ich doppelte Buchungen beim Import?', 'Die App vergleicht jede Zeile mit vorhandenen Buchungen und wählt mögliche Dubletten ab. Du entscheidest in der Vorschau. Einen ganzen Import kannst du später rückgängig machen.'],
     ['Warum taucht meine Kreditrate zweimal auf?', 'Jede Rate besteht aus Zinsen und Tilgung. Nur die Zinsen sind eine Ausgabe, die Tilgung senkt deine Restschuld.'],
   ]],
+  ['Exportieren', [
+    ['Wie exportiere ich meine Einträge?', 'Unter „Buchungen“, „Auswertungen“ und „Vermögen“ findest du „Exportieren“. Dort wählst du PDF, Excel oder CSV sowie Inhalt und Zeitraum. Das Exportdatum steht in jeder Datei.'],
+    ['Ist ein Export ein Backup?', 'Nein. Ein Export ist zum Lesen und Weiterverarbeiten gedacht und lässt sich nicht wieder einspielen. Zum Sichern und Übertragen brauchst du ein Backup.'],
+  ]],
   ['Daten und Sicherheit', [
     ['Wo liegen meine Daten?', 'Nur im Speicher dieses Browsers auf diesem Gerät. Die App überträgt keine Finanzdaten, nutzt keine Cookies zur Auswertung und bindet keine fremden Dienste ein. Beim Aufruf der Seite verarbeitet der Hosting-Anbieter wie bei jeder Website technische Daten, etwa die IP-Adresse.'],
     ['Wie kommen meine Daten auf ein anderes Gerät?', <>Erstelle auf dem einen Gerät ein <Link className={a} to="/backup">Backup</Link> und spiele es auf dem anderen ein. Das ersetzt dort alle Daten, ein automatischer Abgleich findet nicht statt. Am besten erfasst du deshalb auf einem Hauptgerät.</>],

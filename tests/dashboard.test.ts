@@ -6,7 +6,7 @@ import type { Transaction } from '../src/db/types'
 import { insights } from '../src/lib/insights'
 import { kpis } from '../src/lib/kpi'
 import { netWorthAt } from '../src/lib/networth'
-import { byCategory, fullMonths, monthlyFlows, toCsv } from '../src/lib/reports'
+import { byCategory, fullMonths, monthlyFlows } from '../src/lib/reports'
 import { upcoming } from '../src/lib/upcoming'
 
 const NOW = '2026-08-20'
@@ -83,9 +83,5 @@ describe('Hinweise und Auswertungen', () => {
     expect(f[1]).toMatchObject({ surplus: 3000, savingsRate: 0.75 })
     expect(f[2].savingsRate).toBeNull()
     expect(fullMonths([tx({})], NOW, 3)).toEqual(['2026-07'])
-  })
-  it('exportiert CSV und entschärft Formeln', () => {
-    const csv = toCsv([tx({ amount: 123456, payee: '=HYPERLINK("x")', note: 'a;b' })], { account: (id) => (id ? 'Giro' : ''), category: () => 'Wohnen' })
-    expect(csv.split('\r\n')[1]).toBe(`10.07.2026;Ausgabe;-1234,56;"Wohnen";"Giro";"";"'=HYPERLINK(""x"")";"a;b"`)
   })
 })

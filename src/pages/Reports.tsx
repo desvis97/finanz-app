@@ -1,20 +1,21 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
-import { accountName, categoryLabel, useData } from '../data'
+import { useData } from '../data'
 import { sumFlows } from '../lib/balance'
 import { formatMonth, monthEnd, monthOf, monthStart, shiftMonth, today } from '../lib/date'
 import { formatEuro, formatPercent } from '../lib/money'
-import { byCategory, monthlyFlows, toCsv } from '../lib/reports'
+import { byCategory, monthlyFlows } from '../lib/reports'
 import { CategoryBars } from '../ui/bars'
 import { FlowChart } from '../ui/charts'
 import { Button, Card, Change, Empty, PageHeader, Segmented } from '../ui/ui'
-import { download } from './Backup'
+import { ExportDialog } from '../ui/ExportDialog'
 
 export function Reports() {
   const data = useData()
   const now = monthOf(today())
   const [mode, setMode] = useState<'month' | 'year'>('month')
   const [month, setMonth] = useState(now)
+  const [exporting, setExporting] = useState(false)
   const year = month.slice(0, 4)
   const isMonth = mode === 'month'
   const from = isMonth ? monthStart(month) : `${year}-01-01`
@@ -31,18 +32,13 @@ export function Reports() {
       flows: monthlyFlows(data.transactions, isMonth ? month : `${year}-12`, 12),
     }
   }, [data, from, to, month, year, isMonth])
-  const exportCsv = () => {
-    const txs = data.transactions.filter((t) => t.date >= from && t.date <= to)
-    const target = (id?: string) => (id ? accountName(data, id) : '')
-    download(toCsv(txs, { account: target, category: (t) => (t.type === 'transfer' ? '' : categoryLabel(data, t.categoryId)) }), `buchungen-${isMonth ? month : year}.csv`, 'text/csv;charset=utf-8')
-  }
   const tile = (title: string, value: string, diff?: number) => (
     <Card key={title}><p className="text-sm text-muted">{title}</p><p className="mt-1 text-xl font-semibold md:text-2xl">{value}</p>{diff !== undefined && <p className="text-sm text-muted">{diff === 0 ? 'Wie' : `${formatEuro(Math.abs(diff))} ${diff > 0 ? 'mehr' : 'weniger'} als`} {isMonth ? 'im Vormonat' : 'im Vorjahr'}</p>}</Card>
   )
   const any = v.sum.income + v.sum.expense > 0
   return (
     <>
-      <PageHeader title="Auswertungen"><Button onClick={exportCsv} disabled={!data.transactions.some((t) => t.date >= from && t.date <= to)}><Download size={18} aria-hidden /> CSV-Export</Button></PageHeader>
+      <PageHeader title="Auswertungen"><Button onClick={() => setExporting(true)}><Download size={18} aria-hidden /> Exportieren</Button></PageHeader>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="w-full sm:w-56"><Segmented label="Zeitraum" value={mode} onChange={setMode} options={[['month', 'Monat'], ['year', 'Jahr']]} /></div>
         <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
@@ -68,6 +64,7 @@ export function Reports() {
           </div>
         </>
       )}
+      {exporting && <ExportDialog preset={{ from, to }} onClose={() => setExporting(false)} />}
     </>
   )
 }

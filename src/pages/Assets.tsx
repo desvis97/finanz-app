@@ -1,8 +1,11 @@
+import { useState } from 'react'
+import { Download } from 'lucide-react'
 import { useData } from '../data'
 import { today } from '../lib/date'
 import { formatEuro } from '../lib/money'
 import { netWorthAt } from '../lib/networth'
-import { Card, PageHeader } from '../ui/ui'
+import { ExportDialog } from '../ui/ExportDialog'
+import { Button, Card, PageHeader } from '../ui/ui'
 import { Accounts } from './Accounts'
 import { Loans } from './Loans'
 import { Pensions } from './Pensions'
@@ -10,10 +13,11 @@ import { Securities } from './Securities'
 
 export function Assets() {
   const data = useData()
+  const [exporting, setExporting] = useState(false)
   const n = netWorthAt(data, today())
   return (
     <>
-      <PageHeader title="Vermögen" />
+      <PageHeader title="Vermögen">{(n.assets !== 0 || n.debts !== 0) && <Button onClick={() => setExporting(true)}><Download size={18} aria-hidden /> Exportieren</Button>}</PageHeader>
       <div className="space-y-4">
         {(n.assets !== 0 || n.debts !== 0) && (
           <Card>
@@ -27,6 +31,7 @@ export function Assets() {
         <Loans />
         <Pensions />
       </div>
+      {exporting && <ExportDialog preset={{ only: 'assets' }} onClose={() => setExporting(false)} />}
     </>
   )
 }

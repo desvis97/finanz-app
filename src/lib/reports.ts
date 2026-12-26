@@ -1,7 +1,6 @@
 import type { Category, Flow, Transaction } from '../db/types'
 import { sumFlows } from './balance'
-import { formatDate, monthEnd, monthOf, monthStart, shiftMonth, type ISODate } from './date'
-import { centsToInput } from './money'
+import { monthEnd, monthOf, monthStart, shiftMonth, type ISODate } from './date'
 
 export interface MonthFlow { month: string; income: number; expense: number; surplus: number; savingsRate: number | null }
 export function monthlyFlows(txs: Transaction[], last: string, count: number): MonthFlow[] {
@@ -60,12 +59,4 @@ export function monthlyAverage(txs: Transaction[], months: string[]) {
   if (!months.length) return null
   const f = sumFlows(txs, monthStart(months[0]), monthEnd(months.at(-1)!))
   return { income: Math.round(f.income / months.length), expense: Math.round(f.expense / months.length), savingsRate: f.savingsRate }
-}
-
-/** Texte, die mit =, +, - oder @ beginnen, würde Excel als Formel ausführen. */
-const cell = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"`
-export function toCsv(txs: Transaction[], d: { account: (id?: string) => string; category: (t: Transaction) => string }) {
-  const type = { income: 'Einnahme', expense: 'Ausgabe', transfer: 'Umbuchung' }
-  const rows = txs.map((t) => [formatDate(t.date), type[t.type], (t.type === 'expense' ? '-' : '') + centsToInput(t.amount), cell(d.category(t)), cell(d.account(t.accountId)), cell(d.account(t.toAccountId)), cell(t.payee ?? ''), cell(t.note ?? '')].join(';'))
-  return '\ufeff' + ['Datum;Art;Betrag;Kategorie;Konto;Zielkonto;Empfänger;Notiz', ...rows].join('\r\n') + '\r\n'
 }

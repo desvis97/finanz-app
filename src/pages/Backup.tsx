@@ -8,8 +8,8 @@ import { Button, Card, Field, Form, Modal, PageHeader, useToast } from '../ui/ui
 
 const dateTime = (t: number) => new Date(t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
 
-export function download(content: string, name: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }))
+export function download(content: string | Uint8Array, name: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content as BlobPart], { type }))
   const a = document.createElement('a')
   a.href = url
   a.download = name

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -17,6 +18,8 @@ const csp = (): Plugin => ({
 
 export default defineConfig({
   base: './',
+  // Optionale Zusätze von jsPDF (HTML und SVG einlesen) werden nicht gebraucht.
+  resolve: { alias: Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((m) => [m, fileURLToPath(new URL('./src/export/empty.ts', import.meta.url))])) },
   build: { chunkSizeWarningLimit: 1500, modulePreload: { polyfill: false } },
   plugins: [
     react(),
@@ -26,7 +29,7 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['theme.js', 'icons/apple-touch-icon.png', 'icons/icon.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'], maximumFileSizeToCacheInBytes: 4_000_000 },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,ttf}'], maximumFileSizeToCacheInBytes: 4_000_000 },
       manifest: {
         name: 'Finanzen', short_name: 'Finanzen', lang: 'de',
         description: 'Einnahmen, Ausgaben und Vermögen – nur auf deinem Gerät.',
