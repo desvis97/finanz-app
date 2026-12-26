@@ -2,6 +2,7 @@ import Decimal from 'decimal.js'
 import type { Asset, AssetType, Exemption, Snapshot } from '../db/types'
 import { diffDays, monthEnd, monthOf, shiftMonth, type ISODate } from './date'
 import { roundCents } from './money'
+import { currentStep } from './stairs'
 
 export type AssetClass = 'accounts' | 'securities' | 'crypto' | 'pensions' | 'other' | 'debts'
 export const classes: [AssetClass, string][] = [
@@ -12,6 +13,7 @@ export const assetTypes: Record<AssetType, { label: string; cls: AssetClass; val
   giro: { label: 'Girokonto', cls: 'accounts', value: 'Kontostand', rate: 'Zinssatz in % p. a.' },
   tagesgeld: { label: 'Tagesgeld', cls: 'accounts', value: 'Kontostand', taxed: true, rate: 'Zinssatz in % p. a.', until: 'Zins garantiert bis' },
   festgeld: { label: 'Festgeld', cls: 'accounts', value: 'Kontostand', taxed: true, rate: 'Zinssatz in % p. a.', until: 'Laufzeit bis' },
+  wachstum: { label: 'Wachstumssparen', cls: 'accounts', value: 'Guthaben', taxed: true, until: 'Laufzeit bis' },
   bargeld: { label: 'Bargeld', cls: 'accounts', value: 'Betrag' },
   etf: { label: 'ETF', cls: 'securities', value: 'Kurswert', taxed: true },
   aktie: { label: 'Aktie', cls: 'securities', value: 'Kurswert', taxed: true },
@@ -29,12 +31,12 @@ export function latest(assetId: string, snapshots: Snapshot[], date: ISODate): S
   return best
 }
 
-export interface AssetRow { asset: Asset; value: number; date?: ISODate }
+export interface AssetRow { asset: Asset; value: number; date?: ISODate; /** Zinssatz am betrachteten Tag */ rate?: string; /** Zinsen des laufenden Sparjahrs aus der Zinstreppe */ interest?: number }
 export const assetRows = (d: { assets: Asset[]; snapshots: Snapshot[] }, date: ISODate): AssetRow[] =>
-  d.assets.map((asset) => { const s = latest(asset.id, d.snapshots, date); return { asset, value: s?.value ?? 0, date: s?.date } })
+  d.assets.map((asset) => { const s = latest(asset.id, d.snapshots, date); const step = asset.stairs && currentStep(asset.stairs, date); return { asset, value: s?.value ?? 0, date: s?.date, rate: asset.stairs ? step?.rate : asset.rate, interest: step?.interest } })
 
-/** Geschätzte Zinsen eines Jahres in Cent, ohne Zinseszins und Steuern; bei Krediten die Zinskosten */
-export const yearlyInterest = (r: AssetRow) => (r.asset.rate && r.value > 0 ? roundCents(new Decimal(r.value).times(r.asset.rate).div(100)) : 0)
+/** Geschätzte Zinsen eines Jahres in Cent, vor Steuern; bei Krediten die Zinskosten */
+export const yearlyInterest = (r: AssetRow) => (r.rate && r.value > 0 ? r.interest ?? roundCents(new Decimal(r.value).times(r.rate).div(100)) : 0)
 export function interestTotals(rows: AssetRow[]) {
   const sum = (debt: boolean) => rows.filter((r) => (r.asset.type === 'kredit') === debt).reduce((s, r) => s + yearlyInterest(r), 0)
   return { earned: sum(false), paid: sum(true) }

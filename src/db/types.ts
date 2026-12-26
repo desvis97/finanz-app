@@ -17,7 +17,17 @@ export interface PlanItem {
   categoryId?: string
 }
 
-export type AssetType = 'giro' | 'tagesgeld' | 'festgeld' | 'bargeld' | 'etf' | 'aktie' | 'fonds' | 'krypto' | 'vorsorge' | 'sonstige' | 'kredit'
+export type AssetType = 'giro' | 'tagesgeld' | 'festgeld' | 'wachstum' | 'bargeld' | 'etf' | 'aktie' | 'fonds' | 'krypto' | 'vorsorge' | 'sonstige' | 'kredit'
+/** Anlage mit fester Laufzeit und eigenem Zinssatz für jedes Jahr */
+export interface Stairs {
+  /** Anlagebetrag zu Beginn */
+  amount: Cents
+  start: ISODate
+  /** Ein Zinssatz je Sparjahr, in % p. a. als Dezimaltext */
+  rates: string[]
+  /** true: Zinsen werden jährlich ausgezahlt, sonst angesammelt */
+  payout: boolean
+}
 export interface Asset {
   id: string
   name: string
@@ -27,6 +37,8 @@ export interface Asset {
   rate?: string
   /** Laufzeitende (Festgeld) oder Ende der Zinsgarantie (Tagesgeld) */
   until?: ISODate
+  /** Nur bei Wachstumssparen; `until` ist dann das daraus berechnete Laufzeitende */
+  stairs?: Stairs
 }
 
 /** Wert eines Vermögenswerts zu einem Tag; bei Krediten die Restschuld (positiv). Je Tag höchstens einer. */

@@ -3,19 +3,21 @@ import { Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useData } from '../data'
 import { deleteAsset, saveSnapshots } from '../db/actions'
 import { db, newId } from '../db/db'
-import type { Asset, AssetType } from '../db/types'
+import type { Asset, AssetType, Stairs } from '../db/types'
 import { assetRows, assetTypes, classes, ending, interestTotals, netWorth, sameName, yearlyInterest, type AssetRow } from '../lib/assets'
 import { formatDate, isValidDate, today } from '../lib/date'
 import { centsToInput, formatEuro, formatEuroRound, formatRate, parseCents, parseRate } from '../lib/money'
+import { MAX_YEARS, stairsBalance, stairsEnd } from '../lib/stairs'
 import type { TermId } from '../lib/glossary'
 import { Info } from '../ui/Info'
+import { StairsTable } from '../ui/StairsTable'
 import { TipBox } from '../ui/Tips'
 import { DateInput, InstitutionInput, NumberInput, Select, TextInput } from '../ui/fields'
 import { Badge, Button, Card, Empty, Field, Form, Modal, PageHeader, Segmented, useToast } from '../ui/ui'
 
 const classTerm: Partial<Record<string, TermId>> = { Krypto: 'krypto', Vorsorge: 'vorsorge', Kredite: 'restschuld' }
 /** Erklärung zur gewählten Art im Formular */
-const typeTerm: Partial<Record<AssetType, TermId>> = { tagesgeld: 'tagesgeld', festgeld: 'festgeld', etf: 'etf', aktie: 'aktie', fonds: 'fonds', krypto: 'krypto', vorsorge: 'vorsorge', kredit: 'restschuld' }
+const typeTerm: Partial<Record<AssetType, TermId>> = { tagesgeld: 'tagesgeld', festgeld: 'festgeld', wachstum: 'wachstumssparen', etf: 'etf', aktie: 'aktie', fonds: 'fonds', krypto: 'krypto', vorsorge: 'vorsorge', kredit: 'restschuld' }
 const signed = (r: AssetRow) => (r.asset.type === 'kredit' ? -r.value : r.value)
 const stand = (r: AssetRow) => (r.date ? `Stand ${formatDate(r.date)}` : 'Noch kein Stand')
 /** Nur Konten dürfen im Minus sein. */
@@ -69,7 +71,7 @@ export function Assets() {
                   {[...list].sort((a, b) => b.value - a.value).map((r) => (
                     <li key={r.asset.id}>
                       <button type="button" onClick={() => setDialog({ type: 'detail', id: r.asset.id })} className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sunken">
-                        <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.asset.name}</span><span className="block truncate text-sm text-muted">{[assetTypes[r.asset.type].label, r.asset.rate && formatRate(r.asset.rate), view === 'class' && r.asset.institution].filter(Boolean).join(' · ')}</span></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.asset.name}</span><span className="block truncate text-sm text-muted">{[assetTypes[r.asset.type].label, r.rate && formatRate(r.rate), view === 'class' && r.asset.institution].filter(Boolean).join(' · ')}</span></span>
                         <span className="text-right"><span className="num block font-medium">{formatEuro(signed(r))}</span><span className="num block text-sm text-muted">{stand(r)}</span>{soon.has(r.asset.id) && <Badge tone="warn">{r.asset.until! < today() ? 'Beendet' : 'Endet'} am {formatDate(r.asset.until!)}</Badge>}</span>
                       </button>
                     </li>
@@ -95,19 +97,30 @@ export function AssetForm({ existing, onClose }: { existing?: Asset; onClose: ()
   const [institution, setInstitution] = useState(existing?.institution ?? '')
   const [rate, setRate] = useState(existing?.rate?.replace('.', ',') ?? '')
   const [until, setUntil] = useState(existing?.until ?? '')
+  const [amount, setAmount] = useState(existing?.stairs ? centsToInput(existing.stairs.amount) : '')
+  const [start, setStart] = useState(existing?.stairs?.start ?? today())
+  const [rates, setRates] = useState(existing?.stairs?.rates.map((r) => r.replace('.', ',')) ?? ['', '', '', '', ''])
+  const [interest, setInterest] = useState<'payout' | 'keep'>(existing?.stairs && !existing.stairs.payout ? 'keep' : 'payout')
   const [value, setValue] = useState('')
   const [date, setDate] = useState(today())
   const [tried, setTried] = useState(false)
-  const cents = parseCents(value)
   const t = assetTypes[type]
+  const isStairs = type === 'wachstum'
+  const amountCents = parseCents(amount)
+  const badAmount = amountCents === null || amountCents <= 0
+  const stairs: Stairs | undefined = isStairs && !badAmount && isValidDate(start) && rates.every((r) => parseRate(r) !== null)
+    ? { amount: amountCents, start, rates: rates.map((r) => parseRate(r)!), payout: interest === 'payout' } : undefined
+  /** Ohne eigene Eingabe gilt beim Wachstumssparen das berechnete Guthaben. */
+  const computed = stairs && isValidDate(date) ? stairsBalance(stairs, date) : null
+  const cents = isStairs && !value.trim() ? computed : parseCents(value)
   const badRate = !!t.rate && rate.trim() !== '' && parseRate(rate) === null
   const badUntil = !!t.until && until !== '' && !isValidDate(until)
   const save = async () => {
     setTried(true)
-    if (!name.trim() || badRate || badUntil || (!existing && (badValue(type, cents) || dateError(date)))) return
+    if (!name.trim() || badRate || badUntil || (isStairs && !stairs) || (!existing && (badValue(type, cents) || dateError(date)))) return
     const id = existing?.id ?? newId()
     await db.transaction('rw', db.assets, db.snapshots, async () => {
-      await db.assets.put({ id, name: name.trim(), type, institution: institution.trim() || undefined, ...(t.rate && rate.trim() && { rate: parseRate(rate)! }), ...(t.until && until && { until }) })
+      await db.assets.put({ id, name: name.trim(), type, institution: institution.trim() || undefined, ...(t.rate && rate.trim() && { rate: parseRate(rate)! }), ...(stairs ? { stairs, until: stairsEnd(stairs) } : t.until && until && { until }) })
       if (!existing) await saveSnapshots(date, [{ assetId: id, value: cents! }])
     })
     onClose()
@@ -130,9 +143,28 @@ export function AssetForm({ existing, onClose }: { existing?: Asset; onClose: ()
             {t.until && <Field label={t.until} hint="Freiwillig" error={tried && badUntil && 'Bitte ein gültiges Datum eingeben'}><DateInput value={until} onChange={setUntil} /></Field>}
           </div>
         )}
+        {isStairs && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Anlagebetrag in €" error={tried && badAmount && 'Bitte einen Betrag eingeben'}><NumberInput value={amount} onChange={setAmount} /></Field>
+              <Field label="Beginn" error={tried && !isValidDate(start) && 'Bitte ein gültiges Datum eingeben'}><DateInput value={start} onChange={setStart} /></Field>
+            </div>
+            <fieldset className="min-w-0">
+              <legend className="mb-1 font-semibold">Zinssatz je Jahr in %</legend>
+              <div className="grid grid-cols-3 gap-3">
+                {rates.map((r, i) => <Field key={i} label={`${i + 1}. Jahr`} error={tried && parseRate(r) === null && '0 bis 100'}><NumberInput value={r} onChange={(v) => setRates(rates.map((x, k) => (k === i ? v : x)))} placeholder="z. B. 2,5" /></Field>)}
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {rates.length < MAX_YEARS && <Button onClick={() => setRates([...rates, ''])}>Jahr hinzufügen</Button>}
+                {rates.length > 1 && <Button onClick={() => setRates(rates.slice(0, -1))}>Letztes Jahr entfernen</Button>}
+              </div>
+            </fieldset>
+            <div><p className="mb-1 text-sm font-medium">Was passiert mit den Zinsen?</p><Segmented label="Zinsen" value={interest} onChange={setInterest} options={[['payout', 'Auszahlen'], ['keep', 'Ansammeln']]} /></div>
+          </>
+        )}
         {!existing && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label={`${t.value} in €`} error={tried && badValue(type, cents) && 'Bitte einen Betrag eingeben'}><NumberInput value={value} onChange={setValue} /></Field>
+            <Field label={`${t.value} in €`} hint={isStairs && 'Leer lassen, dann rechnet die App'} error={tried && badValue(type, cents) && (!isStairs || value.trim() !== '') && 'Bitte einen Betrag eingeben'}><NumberInput value={value} onChange={setValue} placeholder={computed === null ? undefined : centsToInput(computed)} /></Field>
             <Field label="Stand vom" error={tried && dateError(date)}><DateInput value={date} onChange={setDate} max={today()} /></Field>
           </div>
         )}
@@ -162,7 +194,8 @@ function Detail({ row, onClose, onEdit }: { row: AssetRow; onClose: () => void; 
           {yearlyInterest(row) > 0 && <p>{asset.type === 'kredit' ? `Das kostet dich rund ${formatEuroRound(yearlyInterest(row))} Zinsen im Jahr, mit sinkender Restschuld weniger.` : `Das bringt rund ${formatEuroRound(yearlyInterest(row))} Zinsen im Jahr, vor Steuern.`}</p>}
         </div>
       )}
-      {asset.until && t.until && <p className="mt-2 text-muted">{t.until} {formatDate(asset.until)}</p>}
+      {asset.stairs && <StairsTable stairs={asset.stairs} today={today()} />}
+      {asset.until && t.until && !asset.stairs && <p className="mt-2 text-muted">{t.until} {formatDate(asset.until)}</p>}
       <h3 className="mt-5 mb-2 font-semibold">Neuen Stand eintragen</h3>
       <Form submit="Stand speichern" extra={<Button onClick={onEdit}>Bearbeiten</Button>} onSubmit={async () => {
         setTried(true)

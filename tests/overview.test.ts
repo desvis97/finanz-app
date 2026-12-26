@@ -4,11 +4,12 @@ import type { Data } from '../src/data'
 import { saveSnapshots } from '../src/db/actions'
 import { db, FinanzDB } from '../src/db/db'
 import { isDemo, loadDemo, removeDemo } from '../src/db/demo'
-import type { Exemption, PlanItem } from '../src/db/types'
+import type { Exemption, PlanItem, Stairs } from '../src/db/types'
 import { toCsv } from '../src/export/csv'
 import { buildReport } from '../src/export/report'
 import { toXlsx } from '../src/export/xlsx'
 import { assetRows, ending, exemptionStatus, history, interestTotals, netWorth } from '../src/lib/assets'
+import { averageRate, currentStep, stairsBalance, stairsEnd, stairSteps, stairsTotal } from '../src/lib/stairs'
 import { parseRate } from '../src/lib/money'
 import { overview } from '../src/lib/overview'
 import { searchTerms, terms } from '../src/lib/glossary'
@@ -51,7 +52,7 @@ describe('Vermögen', () => {
 })
 
 describe('Zinsen und Laufzeiten', () => {
-  const row = (type: 'tagesgeld' | 'kredit' | 'giro', value: number, rate?: string, until?: string) => ({ asset: { id: type, name: type, type, rate, until }, value })
+  const row = (type: 'tagesgeld' | 'kredit' | 'giro', value: number, rate?: string, until?: string) => ({ asset: { id: type, name: type, type, rate, until }, value, rate })
   it.each([['2,5', '2.5'], ['2.125', '2.125'], ['0', '0'], ['3 %', '3'], ['-1', null], ['101', null], ['1,2345', null], ['x', null]])('liest den Zinssatz %s', (s, v) => expect(parseRate(s)).toBe(v))
   it('schätzt Zinsen und trennt Kreditkosten', () => {
     expect(interestTotals([row('tagesgeld', 945_000, '2.5'), row('giro', -50_000, '3'), row('giro', 100_000), row('kredit', 878_000, '4.2')])).toEqual({ earned: 23_625, paid: 36_876 })
@@ -61,6 +62,35 @@ describe('Zinsen und Laufzeiten', () => {
     expect([ids('2026-09-20'), ids('2026-09-19'), ids('2026-08-01'), ids('2026-08-01', 0)]).toEqual([0, 1, 1, 0])
     const d = { ...data, assets: data.assets.map((a) => (a.type === 'tagesgeld' ? { ...a, until: '2026-09-01' } : a)) }
     expect(tips(d, overview(d, NOW), NOW)[0].text).toContain('Der garantierte Zins von „Tagesgeld“ endet am 01.09.2026')
+  })
+})
+
+describe('Wachstumssparen', () => {
+  const s: Stairs = { amount: 500_000, start: '2024-02-29', rates: ['1', '1.5', '2', '2.5', '3'], payout: true }
+  const keep = { ...s, payout: false }
+  it('rechnet die Zinstreppe mit und ohne Zinseszins', () => {
+    expect(stairSteps(s).map((x) => x.interest)).toEqual([5_000, 7_500, 10_000, 12_500, 15_000])
+    expect([stairsTotal(s), averageRate(s)]).toEqual([50_000, '2.00'])
+    // 5000 → 5050 → 5125,75 → 5228,27 (102,515) → 5358,98 → 5519,75
+    expect(stairSteps(keep).map((x) => x.interest)).toEqual([5_000, 7_575, 10_252, 13_071, 16_077])
+    expect(averageRate(keep)).toBe('2.00')
+    expect(averageRate({ rates: ['0', '10'], payout: false })).toBe('4.88')
+  })
+  it('wechselt den Zinssatz am Jahrestag und endet mit der Laufzeit', () => {
+    const at = (d: string) => currentStep(s, d)?.rate
+    expect(['2024-02-28', '2024-02-29', '2025-02-27', '2025-02-28', '2029-02-27', '2029-02-28'].map(at)).toEqual([undefined, '1', '1', '1.5', '3', undefined])
+    expect(stairsEnd(s)).toBe('2029-02-28')
+    expect(['2025-02-27', '2025-02-28', '2030-01-01'].map((d) => stairsBalance(keep, d))).toEqual([500_000, 505_000, 551_975])
+    expect(stairsBalance(s, '2030-01-01')).toBe(500_000)
+  })
+  it('zählt das laufende Jahr zu den Zinsen und meldet alte Stände nur nach einer Gutschrift', () => {
+    const data = (stairs: Stairs, date: string) => ({ items: [], categories: [], exemptions: [], joint: false, assets: [{ id: 'w', name: 'W', type: 'wachstum' as const, stairs, until: stairsEnd(stairs) }], snapshots: [{ id: 'w', assetId: 'w', date, value: 500_000 }] })
+    const o = (x: Stairs, date: string) => overview(data(x, date), NOW)
+    expect(interestTotals(o(s, '2026-03-01').rows).earned).toBe(10_000)
+    expect(o(keep, '2026-03-01').stale).toHaveLength(0)
+    expect(o(keep, '2026-02-01').stale).toHaveLength(1)
+    expect(o(s, '2024-03-01').stale).toHaveLength(0)
+    expect(o(s, '2026-03-01').liquid).toBe(0)
   })
 })
 

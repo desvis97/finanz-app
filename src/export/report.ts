@@ -36,7 +36,7 @@ export function buildReport(d: Omit<Data, 'meta'>, o: ExportOptions, today: ISOD
     assets: o.assets ? {
       total: netWorth(rows).total,
       groups: classes.map(([c, title]): AssetGroup => {
-        const own = rows.filter((r) => assetTypes[r.asset.type].cls === c).map((r) => ({ name: r.asset.name, type: assetTypes[r.asset.type].label, institution: r.asset.institution ?? '', date: r.date ? formatDate(r.date) : '', rate: r.asset.rate ? formatRate(r.asset.rate) : '', until: r.asset.until ? formatDate(r.asset.until) : '', amount: c === 'debts' ? -r.value : r.value }))
+        const own = rows.filter((r) => assetTypes[r.asset.type].cls === c).map((r) => ({ name: r.asset.name, type: assetTypes[r.asset.type].label, institution: r.asset.institution ?? '', date: r.date ? formatDate(r.date) : '', rate: r.rate ? formatRate(r.rate) : '', until: r.asset.until ? formatDate(r.asset.until) : '', amount: c === 'debts' ? -r.value : r.value }))
         return { title, rows: own, total: own.reduce((s, r) => s + r.amount, 0) }
       }).filter((g) => g.rows.length),
     } : null,

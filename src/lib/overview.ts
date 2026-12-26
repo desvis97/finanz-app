@@ -1,3 +1,4 @@
+import { stairsBalance } from './stairs'
 import type { Data } from '../data'
 import { assetRows, ending, exemptionStatus, history, netWorth } from './assets'
 import { diffDays, type ISODate } from './date'
@@ -13,7 +14,8 @@ export function overview(d: Omit<Data, 'meta'>, today: ISODate) {
   const net = netWorth(rows)
   const tax = exemptionStatus(d, today)
   const liquid = rows.filter((r) => ['giro', 'tagesgeld', 'bargeld'].includes(r.asset.type)).reduce((s, r) => s + r.value, 0)
-  const stale = rows.filter((r) => !r.date || diffDays(r.date, today) > STALE_DAYS)
+  // Beim Wachstumssparen ändert sich das Guthaben nur, wenn Zinsen gutgeschrieben werden.
+  const stale = rows.filter((r) => !r.date || (diffDays(r.date, today) > STALE_DAYS && !(r.asset.stairs && stairsBalance(r.asset.stairs, r.date) === stairsBalance(r.asset.stairs, today))))
 
   const warnings: Warning[] = []
   if (p.income > 0 && p.left < 0) warnings.push({ text: `Du planst monatlich ${formatEuro(-p.left)} mehr Ausgaben als Einnahmen.`, to: '/plan', action: 'Plan prüfen' })
