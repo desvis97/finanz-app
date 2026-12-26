@@ -31,7 +31,7 @@ npm run e2e        # Browsertests in Handy- und Desktopgröße
 
 **Cloudflare Pages:** Repository verbinden, Build-Befehl `npm run build`, Ausgabeverzeichnis `dist`. Die Sicherheitsheader aus `public/_headers` werden übernommen.
 
-**GitHub Pages:** Den Inhalt von `dist/` veröffentlichen, etwa über eine GitHub Action. Eigene Header sind dort nicht möglich, die Content Security Policy steht deshalb zusätzlich in der HTML-Datei.
+**GitHub Pages (eingerichtet):** Jeder Push auf `main` testet, baut und veröffentlicht die App über `.github/workflows/deploy.yml`. In den Repository-Einstellungen muss unter „Pages“ als Quelle „GitHub Actions“ gewählt sein. Eigene Header sind dort nicht möglich, die Content Security Policy steht deshalb zusätzlich in der HTML-Datei.
 
 Die Daten hängen an der Webadresse. Wechselt die Adresse, müssen Nutzer vorher ein Backup erstellen und es unter der neuen Adresse einspielen.
 
