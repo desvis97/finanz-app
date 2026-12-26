@@ -1,5 +1,5 @@
 import type { Data } from '../data'
-import { assetRows, exemptionStatus, history, netWorth } from './assets'
+import { assetRows, ending, exemptionStatus, history, netWorth } from './assets'
 import { diffDays, type ISODate } from './date'
 import { formatEuro } from './money'
 import { plan } from './plan'
@@ -19,7 +19,7 @@ export function overview(d: Omit<Data, 'meta'>, today: ISODate) {
   if (p.income > 0 && p.left < 0) warnings.push({ text: `Du planst monatlich ${formatEuro(-p.left)} mehr Ausgaben als Einnahmen.`, to: '/plan', action: 'Plan prüfen' })
   if (tax.free < 0) warnings.push({ text: `Deine Freistellungsaufträge liegen ${formatEuro(-tax.free)} über dem Höchstbetrag.`, to: '/freistellung', action: 'Anpassen' })
   return {
-    plan: p, rows, net, tax, liquid, stale, warnings, history: history(d, today),
+    plan: p, rows, net, tax, liquid, stale, ending: ending(rows, today), warnings, history: history(d, today),
     fixedRatio: p.income > 0 ? p.fixed / p.income : null,
     reserve: p.expense > 0 ? liquid / p.expense : null,
   }

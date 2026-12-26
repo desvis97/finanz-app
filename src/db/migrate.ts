@@ -9,14 +9,14 @@ export const OLD_TABLES = ['accounts', 'categories', 'transactions', 'recurring'
 
 interface OldTx { type: string; amount: number; date: ISODate; accountId?: string; toAccountId?: string; loanId?: string }
 export interface OldTables {
-  accounts: { id: string; name: string; type: AssetType; openingBalance: number; openingDate: ISODate; archived: boolean }[]
+  accounts: { id: string; name: string; type: AssetType; openingBalance: number; openingDate: ISODate; archived: boolean; interestRate?: string; maturityDate?: ISODate }[]
   categories: { id: string; name: string; kind: string; parentId?: string; sort: number }[]
   transactions: OldTx[]
   recurring: { id: string; name: string; type: string; amount: number; categoryId?: string; rhythm: Rhythm; endDate?: ISODate; paused: boolean }[]
   securities: { id: string; name: string; type: AssetType }[]
   trades: { securityId: string; type: string; date: ISODate; quantity: string; price: string }[]
   valuations: { refId: string; date: ISODate; value: string }[]
-  loans: { id: string; name: string; openingBalance: number; openingDate: ISODate; payment: number }[]
+  loans: { id: string; name: string; openingBalance: number; openingDate: ISODate; payment: number; interestRate?: string }[]
   pensions: { id: string; name: string; provider?: string }[]
 }
 export interface Migrated { categories: Category[]; items: PlanItem[]; assets: Asset[]; snapshots: Snapshot[]; exemptions: never[]; settings: never[] }
@@ -34,7 +34,7 @@ export function migrate(o: OldTables, now = today()): Migrated {
       if (t.type !== 'income' && t.accountId === a.id) v -= t.amount
     }
     if (a.archived && v === 0) continue
-    assets.push({ id: a.id, name: a.name, type: a.type })
+    assets.push({ id: a.id, name: a.name, type: a.type, ...(a.interestRate && a.type !== 'bargeld' && { rate: a.interestRate }), ...(a.maturityDate && a.type === 'festgeld' && { until: a.maturityDate }) })
     snap(a.id, now, v)
   }
   for (const s of o.securities) {
@@ -53,7 +53,7 @@ export function migrate(o: OldTables, now = today()): Migrated {
   for (const l of o.loans) {
     const paid = o.transactions.filter((t) => t.loanId === l.id && t.type === 'transfer' && t.date >= l.openingDate && t.date <= now).reduce((s, t) => s + t.amount, 0)
     const rest = Math.max(0, l.openingBalance - paid)
-    assets.push({ id: l.id, name: l.name, type: 'kredit' })
+    assets.push({ id: l.id, name: l.name, type: 'kredit', ...(l.interestRate && { rate: l.interestRate }) })
     snap(l.id, now, rest)
     if (rest > 0 && l.payment > 0) items.push({ id: `${l.id}-rate`, name: `Rate ${l.name}`, kind: 'fixed', amount: l.payment, rhythm: 'monthly', categoryId: 'cat-finanzen' })
   }

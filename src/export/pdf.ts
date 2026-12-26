@@ -112,11 +112,11 @@ export async function toPdf(r: Report): Promise<Uint8Array> {
     heading('Vermögen')
     for (const g of r.assets.groups) {
       table({
-        head: [[g.title, 'Institut', 'Stand', { content: 'Wert', styles: right }]],
-        body: g.rows.map((x) => [x.name, x.institution, x.date, formatEuro(x.amount)]),
-        foot: [['Summe', '', '', { content: formatEuro(g.total), styles: { ...right, textColor: g.total < 0 ? LOSS : TEXT } }]], ...total,
-        columnStyles: { 1: { cellWidth: 55, textColor: MUTED }, 2: { cellWidth: 25, textColor: MUTED }, 3: { ...right, cellWidth: 34 } },
-        didParseCell: redNegative(3, g.rows.map((x) => x.amount)),
+        head: [[g.title, 'Institut', { content: 'Zinssatz', styles: right }, 'Stand', { content: 'Wert', styles: right }]],
+        body: g.rows.map((x) => [x.name, x.institution, x.rate, x.date, formatEuro(x.amount)]),
+        foot: [['Summe', '', '', '', { content: formatEuro(g.total), styles: { ...right, textColor: g.total < 0 ? LOSS : TEXT } }]], ...total,
+        columnStyles: { 1: { cellWidth: 48, textColor: MUTED }, 2: { ...right, cellWidth: 20 }, 3: { cellWidth: 25, textColor: MUTED }, 4: { ...right, cellWidth: 32 } },
+        didParseCell: redNegative(4, g.rows.map((x) => x.amount)),
       })
       y -= 5
     }

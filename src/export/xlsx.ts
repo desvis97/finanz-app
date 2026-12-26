@@ -120,14 +120,14 @@ export function toXlsx(r: Report): Uint8Array {
     sheets.push({ name: 'Monatsplan', widths: [14, 32, 30, 18, 16, 16, 16], ...p, freeze: 4, repeat: 4, filter: p.rows.length > 4 ? `A4:G${p.rows.length}` : undefined, landscape: true })
   }
   if (r.assets) {
-    const a = banner('Vermögen', sub, 5)
+    const a = banner('Vermögen', sub, 7)
     for (const g of r.assets.groups) {
-      a.rows.push(header([g.title, 'Art', 'Institut', 'Stand', 'Wert'], [3, 4]))
-      for (const x of g.rows) a.rows.push([text(x.name), text(x.type, { color: MUTED }), text(x.institution), text(x.date, { color: MUTED, align: 'right' }), amount(x.amount)])
-      a.rows.push([text('Summe', { bold: true }), text(''), text(''), text(''), amount(g.total, { bold: true })], [])
+      a.rows.push(header([g.title, 'Art', 'Institut', 'Zinssatz', 'Zins/Laufzeit bis', 'Stand', 'Wert'], [3, 4, 5, 6]))
+      for (const x of g.rows) a.rows.push([text(x.name), text(x.type, { color: MUTED }), text(x.institution), text(x.rate, { align: 'right' }), text(x.until, { align: 'right' }), text(x.date, { color: MUTED, align: 'right' }), amount(x.amount)])
+      a.rows.push([text('Summe', { bold: true }), ...['', '', '', '', ''].map((v) => text(v)), amount(g.total, { bold: true })], [])
     }
-    a.rows.push([text('Nettovermögen', strong), ...['', '', ''].map((v) => text(v, strong)), amount(r.assets.total, strong)])
-    sheets.push({ name: 'Vermögen', widths: [34, 16, 30, 14, 18], ...a, landscape: true })
+    a.rows.push([text('Nettovermögen', strong), ...['', '', '', '', ''].map((v) => text(v, strong)), amount(r.assets.total, strong)])
+    sheets.push({ name: 'Vermögen', widths: [34, 16, 30, 12, 18, 14, 18], ...a, landscape: true })
   }
   if (r.exemptions) {
     const f = banner('Freistellungsaufträge', sub, 2)

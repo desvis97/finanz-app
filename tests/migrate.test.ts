@@ -10,7 +10,7 @@ import { today } from '../src/lib/date'
 const old = {
   accounts: [
     { id: 'a', name: 'Giro', type: 'giro', openingBalance: 100_000, openingDate: '2026-01-01', archived: false },
-    { id: 'b', name: 'Tagesgeld', type: 'tagesgeld', openingBalance: 0, openingDate: '2026-01-01', archived: false },
+    { id: 'b', name: 'Tagesgeld', type: 'tagesgeld', interestRate: '2.75', openingBalance: 0, openingDate: '2026-01-01', archived: false },
     { id: 'c', name: 'Alt', type: 'giro', openingBalance: 0, openingDate: '2026-01-01', archived: true },
   ],
   categories: [
@@ -60,6 +60,8 @@ describe('Umwandlung des alten Datenmodells', () => {
     expect(value('p')).toBe(954_000)
     expect(value('l')).toBe(980_000)
     expect((await d.assets.toArray()).map((a) => a.id).sort()).toEqual(['a', 'b', 'l', 'p', 's'])
+    expect((await d.assets.get('b'))!.rate).toBe('2.75')
+    expect((await d.assets.get('l'))!.rate).toBe('4')
     expect((await d.assets.get('p'))!.institution).toBe('Union')
     expect((await d.items.toArray()).map((i) => [i.id, i.kind, i.amount, i.categoryId])).toEqual([
       ['l-rate', 'fixed', 25_000, undefined], ['r1', 'fixed', 90_000, 'cat-wohnen'], ['r2', 'income', 300_000, undefined],

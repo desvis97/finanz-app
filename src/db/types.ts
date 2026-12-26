@@ -18,7 +18,16 @@ export interface PlanItem {
 }
 
 export type AssetType = 'giro' | 'tagesgeld' | 'festgeld' | 'bargeld' | 'etf' | 'aktie' | 'fonds' | 'krypto' | 'vorsorge' | 'sonstige' | 'kredit'
-export interface Asset { id: string; name: string; type: AssetType; institution?: string }
+export interface Asset {
+  id: string
+  name: string
+  type: AssetType
+  institution?: string
+  /** Zinssatz in % p. a. als Dezimaltext, bei Krediten der Sollzins */
+  rate?: string
+  /** Laufzeitende (Festgeld) oder Ende der Zinsgarantie (Tagesgeld) */
+  until?: ISODate
+}
 
 /** Wert eines Vermögenswerts zu einem Tag; bei Krediten die Restschuld (positiv). Je Tag höchstens einer. */
 export interface Snapshot { id: string; assetId: string; date: ISODate; value: Cents }

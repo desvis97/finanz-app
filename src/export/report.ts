@@ -2,12 +2,13 @@ import type { Data } from '../data'
 import type { ItemKind } from '../db/types'
 import { assetRows, assetTypes, classes, exemptionStatus, netWorth } from '../lib/assets'
 import { formatDate, type ISODate } from '../lib/date'
+import { formatRate } from '../lib/money'
 import { amountPer, plan, rhythms, type Plan } from '../lib/plan'
 
 export const TITLE = 'Finanzübersicht'
 export interface ExportOptions { plan: boolean; assets: boolean; exemptions: boolean }
 export interface PlanRow { kind: string; name: string; category: string; rhythm: string; amount: number; month: number; year: number }
-export interface AssetGroup { title: string; total: number; rows: { name: string; type: string; institution: string; date: string; amount: number }[] }
+export interface AssetGroup { title: string; total: number; rows: { name: string; type: string; institution: string; date: string; rate: string; until: string; amount: number }[] }
 /** Inhalt eines Exports, unabhängig vom Dateiformat */
 export interface Report {
   exported: string
@@ -35,7 +36,7 @@ export function buildReport(d: Omit<Data, 'meta'>, o: ExportOptions, today: ISOD
     assets: o.assets ? {
       total: netWorth(rows).total,
       groups: classes.map(([c, title]): AssetGroup => {
-        const own = rows.filter((r) => assetTypes[r.asset.type].cls === c).map((r) => ({ name: r.asset.name, type: assetTypes[r.asset.type].label, institution: r.asset.institution ?? '', date: r.date ? formatDate(r.date) : '', amount: c === 'debts' ? -r.value : r.value }))
+        const own = rows.filter((r) => assetTypes[r.asset.type].cls === c).map((r) => ({ name: r.asset.name, type: assetTypes[r.asset.type].label, institution: r.asset.institution ?? '', date: r.date ? formatDate(r.date) : '', rate: r.asset.rate ? formatRate(r.asset.rate) : '', until: r.asset.until ? formatDate(r.asset.until) : '', amount: c === 'debts' ? -r.value : r.value }))
         return { title, rows: own, total: own.reduce((s, r) => s + r.amount, 0) }
       }).filter((g) => g.rows.length),
     } : null,

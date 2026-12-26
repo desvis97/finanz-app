@@ -8,8 +8,18 @@ const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' 
 /** Echtes Minuszeichen, gleich breit wie das Plus */
 const minus = (s: string) => s.replace('-', '−')
 export const formatEuro = (c: Cents) => minus(eur.format((c === 0 ? 0 : c) / 100))
+/** Auf volle Euro gerundet, für Schätzungen */
+export const formatEuroRound = (c: Cents) => formatEuro(Math.round(c / 100) * 100).replace(',00', '')
 export const formatPercent = (ratio: number, digits = 1) =>
   minus(new Intl.NumberFormat('de-DE', { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(ratio))
+
+/** Zinssatz als Text, z. B. "2.5" → "2,5 %" */
+export const formatRate = (rate: string) => `${rate.replace('.', ',')}\u00a0%`
+/** Liest einen Zinssatz von 0 bis 100 % mit höchstens drei Nachkommastellen */
+export function parseRate(input: string): string | null {
+  const d = parseNumber(input.replace('%', ''), true)
+  return d && d.gte(0) && d.lte(100) && d.decimalPlaces() <= 3 ? d.toString() : null
+}
 
 /** Cent als Eingabetext, z. B. 123456 → "1234,56" */
 export const centsToInput = (c: Cents) => new Decimal(c).div(100).toFixed(2).replace('.', ',')

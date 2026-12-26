@@ -19,7 +19,7 @@ export function TipBox({ page }: { page?: TipPage }) {
   const toast = useToast()
   const now = today()
   const [explain, setExplain] = useState(false)
-  const all = useMemo(() => tips(data, overview(data, now)), [data, now])
+  const all = useMemo(() => tips(data, overview(data, now), now), [data, now])
   if (data.meta.get(TIPS_OFF)) return null
   const tip = all.find((t) => (page ? t.page === page : !t.local) && !data.meta.has(HIDDEN + t.id))
   if (!tip) return null

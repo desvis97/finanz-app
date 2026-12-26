@@ -1,5 +1,6 @@
 import type { Data } from '../data'
 import { SAVING } from '../db/categories'
+import { formatDate, type ISODate } from './date'
 import type { TermId } from './glossary'
 import { formatEuro, formatPercent } from './money'
 import type { Overview } from './overview'
@@ -19,9 +20,15 @@ export const MIN_RESERVE = 3
 export const MAX_FIXED = 0.5
 
 /** Passende Tipps, der wichtigste zuerst */
-export function tips(d: Pick<Data, 'items' | 'assets' | 'exemptions'>, o: Overview): Tip[] {
+export function tips(d: Pick<Data, 'items' | 'assets' | 'exemptions'>, o: Overview, today: ISODate): Tip[] {
   const p = o.plan
+  const end = o.ending[0]?.asset
+  const fixed = end?.type === 'festgeld'
+  const over = end && end.until! < today
   const out: (Tip | false)[] = [
+    !!end && { id: `ende-${end.id}-${end.until}${over ? '-vorbei' : ''}`, page: '/vermoegen', term: fixed ? 'festgeld' : 'zinssatz', text: over
+      ? `${fixed ? 'Die Laufzeit' : 'Der garantierte Zins'} von „${end.name}“ endete am ${formatDate(end.until!)}. Prüfe, was jetzt gilt, und passe Zinssatz und Datum an.`
+      : `${fixed ? 'Die Laufzeit' : 'Der garantierte Zins'} von „${end.name}“ endet am ${formatDate(end.until!)}. ${fixed ? 'Kläre rechtzeitig, ob sich das Geld automatisch neu anlegt.' : 'Danach kann der Zins sinken. Ein Vergleich kann sich lohnen.'}` },
     o.stale.length > 0 && { id: `alt-${o.stale.map((r) => r.date ?? '').sort()[0]}`, page: '/vermoegen', term: 'stand', text: `${o.stale.length === 1 ? `Der Stand von „${o.stale[0].asset.name}“ ist` : `${o.stale.length} Stände sind`} älter als 60 Tage. Aktualisiere deine Werte am besten einmal im Monat, dann stimmt auch der Verlauf.` },
     o.reserve !== null && d.assets.length > 0 && o.reserve < MIN_RESERVE && { id: 'notgroschen', page: '/vermoegen', term: 'notgroschen', text: `Dein schnell verfügbares Geld reicht für ${o.reserve.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Monate. Üblich sind drei bis sechs. Es kann sich lohnen, zuerst diese Rücklage aufzubauen.` },
     o.tax.missing.length > 0 && o.tax.free > 0 && { id: `ohne-auftrag-${o.tax.missing.join('|')}`, page: '/freistellung', term: 'freistellungsauftrag', text: `Bei ${o.tax.missing.join(', ')} ist kein Freistellungsauftrag eingetragen. Du hast noch ${formatEuro(o.tax.free)} frei.` },

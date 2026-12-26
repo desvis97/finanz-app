@@ -8,7 +8,8 @@ import type { Exemption, PlanItem } from '../src/db/types'
 import { toCsv } from '../src/export/csv'
 import { buildReport } from '../src/export/report'
 import { toXlsx } from '../src/export/xlsx'
-import { assetRows, exemptionStatus, history, netWorth } from '../src/lib/assets'
+import { assetRows, ending, exemptionStatus, history, interestTotals, netWorth } from '../src/lib/assets'
+import { parseRate } from '../src/lib/money'
 import { overview } from '../src/lib/overview'
 import { searchTerms, terms } from '../src/lib/glossary'
 import { tips } from '../src/lib/tips'
@@ -49,6 +50,20 @@ describe('Vermögen', () => {
   })
 })
 
+describe('Zinsen und Laufzeiten', () => {
+  const row = (type: 'tagesgeld' | 'kredit' | 'giro', value: number, rate?: string, until?: string) => ({ asset: { id: type, name: type, type, rate, until }, value })
+  it.each([['2,5', '2.5'], ['2.125', '2.125'], ['0', '0'], ['3 %', '3'], ['-1', null], ['101', null], ['1,2345', null], ['x', null]])('liest den Zinssatz %s', (s, v) => expect(parseRate(s)).toBe(v))
+  it('schätzt Zinsen und trennt Kreditkosten', () => {
+    expect(interestTotals([row('tagesgeld', 945_000, '2.5'), row('giro', -50_000, '3'), row('giro', 100_000), row('kredit', 878_000, '4.2')])).toEqual({ earned: 23_625, paid: 36_876 })
+  })
+  it('meldet ein Ende ab 30 Tagen vorher und danach weiter', () => {
+    const ids = (until: string, value = 1) => ending([row('tagesgeld', value, '2', until)], NOW).length
+    expect([ids('2026-09-20'), ids('2026-09-19'), ids('2026-08-01'), ids('2026-08-01', 0)]).toEqual([0, 1, 1, 0])
+    const d = { ...data, assets: data.assets.map((a) => (a.type === 'tagesgeld' ? { ...a, until: '2026-09-01' } : a)) }
+    expect(tips(d, overview(d, NOW), NOW)[0].text).toContain('Der garantierte Zins von „Tagesgeld“ endet am 01.09.2026')
+  })
+})
+
 describe('Freistellungsaufträge', () => {
   const e = (institution: string, amount: number): Exemption => ({ id: institution, institution, amount })
   const assets = [{ id: '1', name: 'Tagesgeld', type: 'tagesgeld' as const, institution: 'Bank A' }, { id: '2', name: 'ETF', type: 'etf' as const, institution: ' bank b' }, { id: '3', name: 'Giro', type: 'giro' as const, institution: 'Bank C' }]
@@ -68,8 +83,8 @@ describe('Übersicht und Export', () => {
     expect(o.history).toHaveLength(6)
     expect(o.history.at(-1)!.total).toBe(o.net.total)
     expect(o.warnings).toEqual([])
-    expect(tips(data, o).map((t) => t.page)).toEqual(['/freistellung'])
-    expect(tips(data, overview(data, '2026-12-20'))[0].text).toContain('8 Stände sind älter')
+    expect(tips(data, o, NOW).map((t) => t.page)).toEqual(['/freistellung'])
+    expect(tips(data, overview(data, '2026-12-10'), '2026-12-10').map((t) => t.text).join()).toContain('8 Stände sind älter')
   })
   it('exportiert passende Zahlen mit Exportdatum', () => {
     const r = buildReport({ ...data, items: [...data.items, item({ name: '=1+1', categoryId: 'cat-wohnen' })] }, { plan: true, assets: true, exemptions: true }, NOW, new Date(2026, 7, 20, 14, 5))
@@ -93,12 +108,12 @@ describe('Übersicht und Export', () => {
 
 describe('Tipps und Wissen', () => {
   const base = { items: [] as PlanItem[], categories: [], assets: [], snapshots: [], exemptions: [] as Exemption[], joint: false }
-  const ids = (p: Partial<Omit<Data, 'meta'>>) => { const d = { ...base, ...p }; return tips(d, overview(d, NOW)).map((t) => t.id) }
+  const ids = (p: Partial<Omit<Data, 'meta'>>) => { const d = { ...base, ...p }; return tips(d, overview(d, NOW), NOW).map((t) => t.id) }
   const income = item({ kind: 'income', amount: 200_000 })
   const giro = { assets: [{ id: 'g', name: 'Giro', type: 'giro' as const }], snapshots: [{ id: 'g', assetId: 'g', date: NOW, value: 300_000 }] }
   it('gibt ohne Daten nur Starthilfen', () => {
     expect(ids({})).toEqual(['plan-start', 'vermoegen-start', 'freistellung-start'])
-    expect(tips(base, overview(base, NOW)).every((t) => t.local)).toBe(true)
+    expect(tips(base, overview(base, NOW), NOW).every((t) => t.local)).toBe(true)
   })
   it('richtet sich nach den eigenen Zahlen', () => {
     expect(ids({ items: [income, item({ amount: 100_000 })] })).toEqual(['sparrate', 'budgets', 'vermoegen-start', 'freistellung-start']) // genau 50 %

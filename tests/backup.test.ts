@@ -6,7 +6,7 @@ import { DATA_TABLES, FinanzDB } from '../src/db/db'
 async function filled(name: string) {
   const d = new FinanzDB(name)
   await d.items.bulkAdd([{ id: 'm', name: 'Miete "warm"; €', kind: 'fixed', amount: 90000, rhythm: 'monthly', categoryId: 'cat-wohnen' }, { id: 'g', name: 'Gehalt', kind: 'income', amount: 99_999_999_999, rhythm: 'yearly' }])
-  await d.assets.bulkAdd([{ id: 'a', name: 'Girokonto Müller 🏦', type: 'giro', institution: 'Bank' }, { id: 'b', name: 'Bargeld', type: 'bargeld' }])
+  await d.assets.bulkAdd([{ id: 'a', name: 'Girokonto Müller 🏦', type: 'tagesgeld', institution: 'Bank', rate: '2.75', until: '2026-12-31' }, { id: 'b', name: 'Bargeld', type: 'bargeld' }])
   await d.snapshots.add({ id: 'a:2026-02-01', assetId: 'a', date: '2026-02-01', value: -12345 })
   await d.exemptions.add({ id: 'e', institution: 'Bank', amount: 80100 })
   await d.settings.add({ id: 'exemptionMode', value: 'joint' })

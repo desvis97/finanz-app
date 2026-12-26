@@ -18,6 +18,7 @@ const sections: [string, [string, ReactNode][]][] = [
   ['Vermögen', [
     ['Wie halte ich mein Vermögen aktuell?', 'Tippe unter „Vermögen“ auf „Aktualisieren“ und trage die neuen Werte ein. Einmal im Monat genügt. Jeder Stand wird mit Datum gespeichert, daraus entsteht der Vermögensverlauf.'],
     ['Welchen Wert trage ich bei Wertpapieren ein?', 'Den aktuellen Kurswert der gesamten Position in Euro, so wie ihn dein Depot anzeigt. Stückzahl und Kaufpreis brauchst du nicht.'],
+    ['Wo trage ich Zinssatz und Laufzeit ein?', 'Beim Anlegen oder über „Bearbeiten“ bei Girokonto, Tagesgeld, Festgeld und Kredit. Die App schätzt daraus die Zinsen im Jahr und erinnert dich 30 Tage, bevor Zinsgarantie oder Laufzeit enden, sofern Tipps eingeschaltet sind.'],
     ['Was mache ich nach einem Verkauf?', 'Trage 0 € als neuen Stand ein, dann bleibt der Verlauf erhalten. Löschst du den Eintrag, verschwindet er auch aus dem Verlauf.'],
   ]],
   ['Freistellungsaufträge', [

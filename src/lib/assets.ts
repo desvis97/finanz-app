@@ -1,15 +1,17 @@
+import Decimal from 'decimal.js'
 import type { Asset, AssetType, Exemption, Snapshot } from '../db/types'
-import { monthEnd, monthOf, shiftMonth, type ISODate } from './date'
+import { diffDays, monthEnd, monthOf, shiftMonth, type ISODate } from './date'
+import { roundCents } from './money'
 
 export type AssetClass = 'accounts' | 'securities' | 'crypto' | 'pensions' | 'other' | 'debts'
 export const classes: [AssetClass, string][] = [
   ['accounts', 'Konten und Bargeld'], ['securities', 'Wertpapiere'], ['crypto', 'Krypto'], ['pensions', 'Vorsorge'], ['other', 'Sonstiges Vermögen'], ['debts', 'Kredite'],
 ]
 /** `taxed`: Zinsen oder Erträge, für die ein Freistellungsauftrag sinnvoll ist */
-export const assetTypes: Record<AssetType, { label: string; cls: AssetClass; value: string; taxed?: boolean }> = {
-  giro: { label: 'Girokonto', cls: 'accounts', value: 'Kontostand' },
-  tagesgeld: { label: 'Tagesgeld', cls: 'accounts', value: 'Kontostand', taxed: true },
-  festgeld: { label: 'Festgeld', cls: 'accounts', value: 'Kontostand', taxed: true },
+export const assetTypes: Record<AssetType, { label: string; cls: AssetClass; value: string; taxed?: boolean; /** Feld für den Zinssatz */ rate?: string; /** Feld für das Enddatum */ until?: string }> = {
+  giro: { label: 'Girokonto', cls: 'accounts', value: 'Kontostand', rate: 'Zinssatz in % p. a.' },
+  tagesgeld: { label: 'Tagesgeld', cls: 'accounts', value: 'Kontostand', taxed: true, rate: 'Zinssatz in % p. a.', until: 'Zins garantiert bis' },
+  festgeld: { label: 'Festgeld', cls: 'accounts', value: 'Kontostand', taxed: true, rate: 'Zinssatz in % p. a.', until: 'Laufzeit bis' },
   bargeld: { label: 'Bargeld', cls: 'accounts', value: 'Betrag' },
   etf: { label: 'ETF', cls: 'securities', value: 'Kurswert', taxed: true },
   aktie: { label: 'Aktie', cls: 'securities', value: 'Kurswert', taxed: true },
@@ -17,7 +19,7 @@ export const assetTypes: Record<AssetType, { label: string; cls: AssetClass; val
   krypto: { label: 'Krypto', cls: 'crypto', value: 'Kurswert' },
   vorsorge: { label: 'Vorsorge', cls: 'pensions', value: 'Aktueller Wert' },
   sonstige: { label: 'Sonstiges', cls: 'other', value: 'Aktueller Wert' },
-  kredit: { label: 'Kredit', cls: 'debts', value: 'Restschuld' },
+  kredit: { label: 'Kredit', cls: 'debts', value: 'Restschuld', rate: 'Sollzins in % p. a.' },
 }
 
 /** Letzter Stand bis einschließlich `date` */
@@ -30,6 +32,18 @@ export function latest(assetId: string, snapshots: Snapshot[], date: ISODate): S
 export interface AssetRow { asset: Asset; value: number; date?: ISODate }
 export const assetRows = (d: { assets: Asset[]; snapshots: Snapshot[] }, date: ISODate): AssetRow[] =>
   d.assets.map((asset) => { const s = latest(asset.id, d.snapshots, date); return { asset, value: s?.value ?? 0, date: s?.date } })
+
+/** Geschätzte Zinsen eines Jahres in Cent, ohne Zinseszins und Steuern; bei Krediten die Zinskosten */
+export const yearlyInterest = (r: AssetRow) => (r.asset.rate && r.value > 0 ? roundCents(new Decimal(r.value).times(r.asset.rate).div(100)) : 0)
+export function interestTotals(rows: AssetRow[]) {
+  const sum = (debt: boolean) => rows.filter((r) => (r.asset.type === 'kredit') === debt).reduce((s, r) => s + yearlyInterest(r), 0)
+  return { earned: sum(false), paid: sum(true) }
+}
+
+export const ENDING_DAYS = 30
+/** Posten, deren Zins oder Laufzeit bald endet oder schon geendet hat, der früheste zuerst */
+export const ending = (rows: AssetRow[], today: ISODate) =>
+  rows.filter((r) => r.asset.until && r.value > 0 && diffDays(today, r.asset.until) <= ENDING_DAYS).sort((a, b) => (a.asset.until! < b.asset.until! ? -1 : 1))
 
 export interface NetWorth { by: Record<AssetClass, number>; assets: number; debts: number; total: number }
 export function netWorth(rows: AssetRow[]): NetWorth {

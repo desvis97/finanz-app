@@ -4,14 +4,14 @@ import { useData } from '../data'
 import { deleteAsset, saveSnapshots } from '../db/actions'
 import { db, newId } from '../db/db'
 import type { Asset, AssetType } from '../db/types'
-import { assetRows, assetTypes, classes, netWorth, sameName, type AssetRow } from '../lib/assets'
+import { assetRows, assetTypes, classes, ending, interestTotals, netWorth, sameName, yearlyInterest, type AssetRow } from '../lib/assets'
 import { formatDate, isValidDate, today } from '../lib/date'
-import { centsToInput, formatEuro, parseCents } from '../lib/money'
+import { centsToInput, formatEuro, formatEuroRound, formatRate, parseCents, parseRate } from '../lib/money'
 import type { TermId } from '../lib/glossary'
 import { Info } from '../ui/Info'
 import { TipBox } from '../ui/Tips'
 import { DateInput, InstitutionInput, NumberInput, Select, TextInput } from '../ui/fields'
-import { Button, Card, Empty, Field, Form, Modal, PageHeader, Segmented, useToast } from '../ui/ui'
+import { Badge, Button, Card, Empty, Field, Form, Modal, PageHeader, Segmented, useToast } from '../ui/ui'
 
 const classTerm: Partial<Record<string, TermId>> = { Krypto: 'krypto', Vorsorge: 'vorsorge', Kredite: 'restschuld' }
 /** Erklärung zur gewählten Art im Formular */
@@ -28,6 +28,8 @@ export function Assets() {
   const [dialog, setDialog] = useState<{ type: 'new' | 'update' } | { type: 'detail' | 'edit'; id: string } | null>(null)
   const rows = assetRows(d, today())
   const net = netWorth(rows)
+  const interest = interestTotals(rows)
+  const soon = new Set(ending(rows, today()).map((r) => r.asset.id))
   const close = () => setDialog(null)
   const current = dialog && 'id' in dialog ? rows.find((r) => r.asset.id === dialog.id) : undefined
 
@@ -51,6 +53,12 @@ export function Assets() {
           <Card className="mb-4">
             <p className="flex items-center text-muted">Nettovermögen<Info term="nettovermoegen" /></p>
             <p className="num text-3xl font-semibold tracking-tight">{formatEuro(net.total)}</p>
+            {(interest.earned > 0 || interest.paid > 0) && (
+              <dl className="mt-3 border-t border-line pt-2">
+                {interest.earned > 0 && <div className="flex items-center justify-between gap-3"><dt className="flex items-center text-muted">Zinsen im Jahr<Info term="zinssatz" /></dt><dd className="num font-medium">rund {formatEuroRound(interest.earned)}</dd></div>}
+                {interest.paid > 0 && <div className="flex min-h-9 items-center justify-between gap-3"><dt className="text-muted">Kreditzinsen im Jahr</dt><dd className="num font-medium">rund {formatEuroRound(interest.paid)}</dd></div>}
+              </dl>
+            )}
             {net.debts > 0 && <p className="mt-1 text-sm text-muted">Vermögen {formatEuro(net.assets)}, Schulden {formatEuro(net.debts)}</p>}
           </Card>
           <div className="mb-4 max-w-md"><Segmented label="Ansicht" value={view} onChange={setView} options={[['class', 'Nach Art'], ['institution', 'Nach Institut']]} /></div>
@@ -61,8 +69,8 @@ export function Assets() {
                   {[...list].sort((a, b) => b.value - a.value).map((r) => (
                     <li key={r.asset.id}>
                       <button type="button" onClick={() => setDialog({ type: 'detail', id: r.asset.id })} className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sunken">
-                        <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.asset.name}</span><span className="block truncate text-sm text-muted">{[assetTypes[r.asset.type].label, view === 'class' && r.asset.institution].filter(Boolean).join(' · ')}</span></span>
-                        <span className="text-right"><span className="num block font-medium">{formatEuro(signed(r))}</span><span className="num block text-sm text-muted">{stand(r)}</span></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.asset.name}</span><span className="block truncate text-sm text-muted">{[assetTypes[r.asset.type].label, r.asset.rate && formatRate(r.asset.rate), view === 'class' && r.asset.institution].filter(Boolean).join(' · ')}</span></span>
+                        <span className="text-right"><span className="num block font-medium">{formatEuro(signed(r))}</span><span className="num block text-sm text-muted">{stand(r)}</span>{soon.has(r.asset.id) && <Badge tone="warn">{r.asset.until! < today() ? 'Beendet' : 'Endet'} am {formatDate(r.asset.until!)}</Badge>}</span>
                       </button>
                     </li>
                   ))}
@@ -85,17 +93,21 @@ export function AssetForm({ existing, onClose }: { existing?: Asset; onClose: ()
   const [type, setType] = useState<AssetType>(existing?.type ?? 'giro')
   const [name, setName] = useState(existing?.name ?? '')
   const [institution, setInstitution] = useState(existing?.institution ?? '')
+  const [rate, setRate] = useState(existing?.rate?.replace('.', ',') ?? '')
+  const [until, setUntil] = useState(existing?.until ?? '')
   const [value, setValue] = useState('')
   const [date, setDate] = useState(today())
   const [tried, setTried] = useState(false)
   const cents = parseCents(value)
   const t = assetTypes[type]
+  const badRate = !!t.rate && rate.trim() !== '' && parseRate(rate) === null
+  const badUntil = !!t.until && until !== '' && !isValidDate(until)
   const save = async () => {
     setTried(true)
-    if (!name.trim() || (!existing && (badValue(type, cents) || dateError(date)))) return
+    if (!name.trim() || badRate || badUntil || (!existing && (badValue(type, cents) || dateError(date)))) return
     const id = existing?.id ?? newId()
     await db.transaction('rw', db.assets, db.snapshots, async () => {
-      await db.assets.put({ id, name: name.trim(), type, institution: institution.trim() || undefined })
+      await db.assets.put({ id, name: name.trim(), type, institution: institution.trim() || undefined, ...(t.rate && rate.trim() && { rate: parseRate(rate)! }), ...(t.until && until && { until }) })
       if (!existing) await saveSnapshots(date, [{ assetId: id, value: cents! }])
     })
     onClose()
@@ -112,6 +124,12 @@ export function AssetForm({ existing, onClose }: { existing?: Asset; onClose: ()
         <div className="flex items-end gap-1"><div className="min-w-0 flex-1"><Field label="Art"><Select value={type} onChange={setType} options={Object.entries(assetTypes).map(([k, v]) => [k as AssetType, v.label])} /></Field></div>{typeTerm[type] && <div className="pb-2"><Info key={type} term={typeTerm[type]} /></div>}</div>
         <Field label="Bezeichnung" error={tried && !name.trim() && 'Bitte eine Bezeichnung eingeben'}><TextInput value={name} onChange={setName} placeholder={t.cls === 'securities' ? 'z. B. MSCI World ETF' : 'z. B. Girokonto'} /></Field>
         {type !== 'bargeld' && <Field label="Institut" hint="Bank, Broker oder Versicherung, bei der es liegt"><InstitutionInput value={institution} onChange={setInstitution} /></Field>}
+        {t.rate && (
+          <div className={t.until ? 'grid grid-cols-2 gap-3' : ''}>
+            <Field label={t.rate} hint="Freiwillig" error={tried && badRate && 'Bitte 0 bis 100 eingeben'}><NumberInput value={rate} onChange={setRate} placeholder="z. B. 2,5" /></Field>
+            {t.until && <Field label={t.until} hint="Freiwillig" error={tried && badUntil && 'Bitte ein gültiges Datum eingeben'}><DateInput value={until} onChange={setUntil} /></Field>}
+          </div>
+        )}
         {!existing && (
           <div className="grid grid-cols-2 gap-3">
             <Field label={`${t.value} in €`} error={tried && badValue(type, cents) && 'Bitte einen Betrag eingeben'}><NumberInput value={value} onChange={setValue} /></Field>
@@ -138,6 +156,13 @@ function Detail({ row, onClose, onEdit }: { row: AssetRow; onClose: () => void; 
       <p className="num text-3xl font-semibold">{formatEuro(signed(row))}</p>
       <p className="mt-1 flex items-center text-muted">{t.value} · {stand(row)}<Info term={t.value === 'Kurswert' ? 'kurswert' : t.cls === 'debts' ? 'restschuld' : 'stand'} /></p>
       <p className="text-muted">{[t.label, asset.institution].filter(Boolean).join(' bei ')}</p>
+      {asset.rate && (
+        <div className="mt-4 rounded-lg bg-accent-soft p-3">
+          <p className="flex items-center font-medium">{asset.type === 'kredit' ? 'Sollzins' : 'Zinssatz'} {formatRate(asset.rate)} p. a.<Info term="zinssatz" /></p>
+          {yearlyInterest(row) > 0 && <p>{asset.type === 'kredit' ? `Das kostet dich rund ${formatEuroRound(yearlyInterest(row))} Zinsen im Jahr, mit sinkender Restschuld weniger.` : `Das bringt rund ${formatEuroRound(yearlyInterest(row))} Zinsen im Jahr, vor Steuern.`}</p>}
+        </div>
+      )}
+      {asset.until && t.until && <p className="mt-2 text-muted">{t.until} {formatDate(asset.until)}</p>}
       <h3 className="mt-5 mb-2 font-semibold">Neuen Stand eintragen</h3>
       <Form submit="Stand speichern" extra={<Button onClick={onEdit}>Bearbeiten</Button>} onSubmit={async () => {
         setTried(true)

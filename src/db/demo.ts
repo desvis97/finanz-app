@@ -41,7 +41,7 @@ export async function loadDemo(d: FinanzDB = defaultDb, now = today()) {
     await d.items.bulkAdd(items.map(([kind, name, euro, c, rhythm = 'monthly'], i) => ({ id: PRE + 'i' + i, kind, name, amount: Math.round(euro * 100), rhythm, ...(c && { categoryId: 'cat-' + c }) })))
     for (const [i, [name, type, institution, values]] of assets.entries()) {
       const id = PRE + 'a' + i
-      await d.assets.add({ id, name, type, institution })
+      await d.assets.add({ id, name, type, institution, ...(type === 'tagesgeld' && { rate: '2.5', until: monthEnd(shiftMonth(monthOf(now), 4)) }), ...(type === 'kredit' && { rate: '4.2' }) })
       await d.snapshots.bulkAdd(values.map((v, j) => {
         const back = values.length - 1 - j
         const date = back ? monthEnd(shiftMonth(monthOf(now), -back)) : now
