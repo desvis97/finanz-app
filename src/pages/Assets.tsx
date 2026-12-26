@@ -7,9 +7,15 @@ import type { Asset, AssetType } from '../db/types'
 import { assetRows, assetTypes, classes, netWorth, sameName, type AssetRow } from '../lib/assets'
 import { formatDate, isValidDate, today } from '../lib/date'
 import { centsToInput, formatEuro, parseCents } from '../lib/money'
+import type { TermId } from '../lib/glossary'
+import { Info } from '../ui/Info'
+import { TipBox } from '../ui/Tips'
 import { DateInput, InstitutionInput, NumberInput, Select, TextInput } from '../ui/fields'
 import { Button, Card, Empty, Field, Form, Modal, PageHeader, Segmented, useToast } from '../ui/ui'
 
+const classTerm: Partial<Record<string, TermId>> = { Krypto: 'krypto', Vorsorge: 'vorsorge', Kredite: 'restschuld' }
+/** Erklärung zur gewählten Art im Formular */
+const typeTerm: Partial<Record<AssetType, TermId>> = { tagesgeld: 'tagesgeld', festgeld: 'festgeld', etf: 'etf', aktie: 'aktie', fonds: 'fonds', krypto: 'krypto', vorsorge: 'vorsorge', kredit: 'restschuld' }
 const signed = (r: AssetRow) => (r.asset.type === 'kredit' ? -r.value : r.value)
 const stand = (r: AssetRow) => (r.date ? `Stand ${formatDate(r.date)}` : 'Noch kein Stand')
 /** Nur Konten dürfen im Minus sein. */
@@ -37,19 +43,20 @@ export function Assets() {
         {rows.length > 0 && <Button onClick={() => setDialog({ type: 'update' })}><RefreshCw size={18} aria-hidden /> Aktualisieren</Button>}
         <Button variant="primary" onClick={() => setDialog({ type: 'new' })}><Plus size={18} aria-hidden /> Hinzufügen</Button>
       </PageHeader>
+      <TipBox page="/vermoegen" />
       {!rows.length ? (
         <Card><Empty title="Noch keine Vermögenswerte" action={<Button variant="primary" onClick={() => setDialog({ type: 'new' })}>Ersten Wert hinzufügen</Button>}>Trage Kontostände, Wertpapiere, Vorsorge und Kredite mit ihrem aktuellen Wert ein. Später aktualisierst du nur noch die Stände.</Empty></Card>
       ) : (
         <>
           <Card className="mb-4">
-            <p className="text-muted">Nettovermögen</p>
+            <p className="flex items-center text-muted">Nettovermögen<Info term="nettovermoegen" /></p>
             <p className="num text-3xl font-semibold tracking-tight">{formatEuro(net.total)}</p>
             {net.debts > 0 && <p className="mt-1 text-sm text-muted">Vermögen {formatEuro(net.assets)}, Schulden {formatEuro(net.debts)}</p>}
           </Card>
           <div className="mb-4 max-w-md"><Segmented label="Ansicht" value={view} onChange={setView} options={[['class', 'Nach Art'], ['institution', 'Nach Institut']]} /></div>
           <div className="grid items-start gap-4 lg:grid-cols-2">
             {groups.filter(([, r]) => r.length).map(([title, list]) => (
-              <Card key={title} title={title} action={<span className="num font-semibold">{formatEuro(list.reduce((s, r) => s + signed(r), 0))}</span>}>
+              <Card key={title} title={title} info={view === 'class' && classTerm[title] && <Info term={classTerm[title]} />} action={<span className="num font-semibold">{formatEuro(list.reduce((s, r) => s + signed(r), 0))}</span>}>
                 <ul className="divide-y divide-line">
                   {[...list].sort((a, b) => b.value - a.value).map((r) => (
                     <li key={r.asset.id}>
@@ -73,7 +80,7 @@ export function Assets() {
   )
 }
 
-function AssetForm({ existing, onClose }: { existing?: Asset; onClose: () => void }) {
+export function AssetForm({ existing, onClose }: { existing?: Asset; onClose: () => void }) {
   const toast = useToast()
   const [type, setType] = useState<AssetType>(existing?.type ?? 'giro')
   const [name, setName] = useState(existing?.name ?? '')
@@ -102,7 +109,7 @@ function AssetForm({ existing, onClose }: { existing?: Asset; onClose: () => voi
   return (
     <Modal title={existing ? `${existing.name} bearbeiten` : 'Vermögenswert hinzufügen'} onClose={onClose}>
       <Form onSubmit={save} extra={existing && <Button variant="danger" onClick={remove}>Löschen</Button>}>
-        <Field label="Art"><Select value={type} onChange={setType} options={Object.entries(assetTypes).map(([k, v]) => [k as AssetType, v.label])} /></Field>
+        <div className="flex items-end gap-1"><div className="min-w-0 flex-1"><Field label="Art"><Select value={type} onChange={setType} options={Object.entries(assetTypes).map(([k, v]) => [k as AssetType, v.label])} /></Field></div>{typeTerm[type] && <div className="pb-2"><Info key={type} term={typeTerm[type]} /></div>}</div>
         <Field label="Bezeichnung" error={tried && !name.trim() && 'Bitte eine Bezeichnung eingeben'}><TextInput value={name} onChange={setName} placeholder={t.cls === 'securities' ? 'z. B. MSCI World ETF' : 'z. B. Girokonto'} /></Field>
         {type !== 'bargeld' && <Field label="Institut" hint="Bank, Broker oder Versicherung, bei der es liegt"><InstitutionInput value={institution} onChange={setInstitution} /></Field>}
         {!existing && (
@@ -129,7 +136,7 @@ function Detail({ row, onClose, onEdit }: { row: AssetRow; onClose: () => void; 
   return (
     <Modal title={asset.name} onClose={onClose}>
       <p className="num text-3xl font-semibold">{formatEuro(signed(row))}</p>
-      <p className="mt-1 text-muted">{t.value} · {stand(row)}</p>
+      <p className="mt-1 flex items-center text-muted">{t.value} · {stand(row)}<Info term={t.value === 'Kurswert' ? 'kurswert' : t.cls === 'debts' ? 'restschuld' : 'stand'} /></p>
       <p className="text-muted">{[t.label, asset.institution].filter(Boolean).join(' bei ')}</p>
       <h3 className="mt-5 mb-2 font-semibold">Neuen Stand eintragen</h3>
       <Form submit="Stand speichern" extra={<Button onClick={onEdit}>Bearbeiten</Button>} onSubmit={async () => {
@@ -160,7 +167,7 @@ function Detail({ row, onClose, onEdit }: { row: AssetRow; onClose: () => void; 
 }
 
 /** Alle Stände in einem Rutsch; leere Felder bleiben unverändert. */
-function UpdateAll({ rows, onClose }: { rows: AssetRow[]; onClose: () => void }) {
+export function UpdateAll({ rows, onClose }: { rows: AssetRow[]; onClose: () => void }) {
   const toast = useToast()
   const [date, setDate] = useState(today())
   const [values, setValues] = useState<Record<string, string>>({})

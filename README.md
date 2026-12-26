@@ -8,6 +8,7 @@ Web-App für den Überblick über die eigenen Finanzen, bewusst **ohne einzelne 
 - **Monatsplan**: Einnahmen, Fixkosten und Budgets, nach Art oder Kategorie, pro Monat oder Jahr
 - **Vermögen**: Konten, Wertpapiere, Krypto, Vorsorge und Kredite je Institut, jeder Stand mit Datum
 - **Freistellungsaufträge** je Institut, geprüft gegen den Sparerpauschbetrag (1.000 € oder 2.000 €)
+- **Wissen und Tipps**: Begriffe per Info-Symbol erklärt, Tipps passend zu den eigenen Zahlen, abschaltbar
 - **Export** als PDF, Excel oder CSV mit Exportdatum
 - **Backup**, mit Passwort verschlüsselt
 
@@ -59,6 +60,8 @@ Verschlüsselt wird mit AES-256-GCM, der Schlüssel entsteht per PBKDF2-SHA-256 
 - Das Nettovermögen nutzt je Posten den letzten Stand bis zum jeweiligen Tag. Kredite zählen negativ.
 - Ein zweiter Stand am selben Tag ersetzt den ersten.
 - Daten aus der ersten Version (Einzelbuchungen) wandelt `src/db/migrate.ts` beim Öffnen und beim Einspielen alter Backups um.
+
+Steuerliche Texte und Beträge stehen in `src/lib/glossary.ts` und `src/lib/assets.ts`. Bei Gesetzesänderungen beide anpassen und `TAX_STATUS` aktualisieren.
 
 ## Aufbau
 

@@ -16,7 +16,7 @@ test('Beispieldaten, erklärte Kennzahlen, alle Seiten, Aufräumen', async ({ pa
     await expect(page.getByRole('heading', { name: 'So wird gerechnet' })).toBeVisible()
     await page.getByRole('button', { name: 'Schließen', exact: true }).click()
   }
-  for (const p of ['plan', 'vermoegen', 'freistellung', 'kategorien', 'backup', 'hilfe', 'mehr']) {
+  for (const p of ['plan', 'vermoegen', 'freistellung', 'wissen', 'kategorien', 'backup', 'hilfe', 'mehr']) {
     await page.goto('./#/' + p)
     await expect(page.locator('h1')).toBeVisible()
     await noOverflow(page)

@@ -8,6 +8,8 @@ import { today } from '../lib/date'
 import { formatEuro, parseCents } from '../lib/money'
 import { InstitutionInput, NumberInput } from '../ui/fields'
 import { Button, Card, Empty, Field, Form, Modal, PageHeader, Segmented, useToast } from '../ui/ui'
+import { Info } from '../ui/Info'
+import { TipBox } from '../ui/Tips'
 import { ExemptionBar } from '../ui/bars'
 
 export function Exemptions() {
@@ -17,8 +19,10 @@ export function Exemptions() {
   return (
     <>
       <PageHeader title="Freistellungsaufträge"><Button variant="primary" onClick={() => setEdit({})}><Plus size={18} aria-hidden /> Hinzufügen</Button></PageHeader>
+      {/* Fehlende Aufträge stehen unten mit Knopf je Bank, deshalb hier kein doppelter Tipp */}
+      {!s.missing.length && <TipBox page="/freistellung" />}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card title="Sparerpauschbetrag">
+        <Card title="Sparerpauschbetrag" info={<Info term="sparerpauschbetrag" />}>
           <Segmented label="Veranlagung" value={d.joint ? 'joint' : 'single'} onChange={(v) => db.settings.put({ id: 'exemptionMode', value: v })} options={[['single', 'Einzeln (1.000 €)'], ['joint', 'Ehepaar (2.000 €)']]} />
           <div className="mt-5"><ExemptionBar status={s} /></div>
           {s.free < 0 && <p className="mt-4 rounded-lg bg-warn-soft p-3 text-warn">Du hast {formatEuro(-s.free)} zu viel verteilt. Zusammen dürfen alle Aufträge höchstens {formatEuro(s.limit)} betragen. Verringere einen Auftrag bei der Bank und hier.</p>}
@@ -30,7 +34,7 @@ export function Exemptions() {
           )}
           <p className="mt-4 text-sm text-muted">Bis zum Pauschbetrag bleiben Zinsen, Dividenden und Kursgewinne im Jahr steuerfrei. Die App erteilt keine Aufträge, das machst du bei deiner Bank.</p>
         </Card>
-        <Card title="Nach Institut" action={d.exemptions.length > 0 && <span className="num font-semibold">{formatEuro(s.used)}</span>}>
+        <Card title="Nach Institut" info={<Info term="freistellungsauftrag" />} action={d.exemptions.length > 0 && <span className="num font-semibold">{formatEuro(s.used)}</span>}>
           {d.exemptions.length ? (
             <ul className="divide-y divide-line">
               {[...d.exemptions].sort((a, b) => b.amount - a.amount).map((e) => (
@@ -45,7 +49,7 @@ export function Exemptions() {
   )
 }
 
-function ExemptionForm({ item, institution: preset = '', free, onClose }: { item?: Exemption; institution?: string; free: number; onClose: () => void }) {
+export function ExemptionForm({ item, institution: preset = '', free, onClose }: { item?: Exemption; institution?: string; free: number; onClose: () => void }) {
   const { exemptions } = useData()
   const toast = useToast()
   const [institution, setInstitution] = useState(item?.institution ?? preset)

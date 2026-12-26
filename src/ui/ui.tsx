@@ -15,12 +15,12 @@ export function Button({ variant = 'secondary', className, type = 'button', ...p
   return <button type={type} {...p} className={cx('inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-medium disabled:opacity-50', variants[variant], className)} />
 }
 
-export function Card({ title, action, children, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, info, action, children, className }: { title?: ReactNode; /** Symbol neben dem Titel */ info?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cx('min-w-0 rounded-xl border border-line bg-surface p-4 md:p-5', className)}>
       {(title || action) && (
         <div className="mb-3 flex min-h-8 items-center justify-between gap-3">
-          {title && <h2 className="font-semibold">{title}</h2>}
+          <div className="flex min-w-0 items-center">{title && <h2 className="font-semibold">{title}</h2>}{info}</div>
           {action}
         </div>
       )}

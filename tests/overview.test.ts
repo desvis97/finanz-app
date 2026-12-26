@@ -10,6 +10,8 @@ import { buildReport } from '../src/export/report'
 import { toXlsx } from '../src/export/xlsx'
 import { assetRows, exemptionStatus, history, netWorth } from '../src/lib/assets'
 import { overview } from '../src/lib/overview'
+import { searchTerms, terms } from '../src/lib/glossary'
+import { tips } from '../src/lib/tips'
 import { amountPer, plan } from '../src/lib/plan'
 
 const NOW = '2026-08-20'
@@ -65,8 +67,9 @@ describe('Übersicht und Export', () => {
     expect(o.plan.groups.reduce((s, g) => s + g.total, 0)).toBe(o.plan.expense)
     expect(o.history).toHaveLength(6)
     expect(o.history.at(-1)!.total).toBe(o.net.total)
-    expect(o.hints.map((h) => h.to)).toEqual(['/freistellung'])
-    expect(overview(data, '2026-12-20').hints.at(-1)!.text).toContain('8 Stände sind älter')
+    expect(o.warnings).toEqual([])
+    expect(tips(data, o).map((t) => t.page)).toEqual(['/freistellung'])
+    expect(tips(data, overview(data, '2026-12-20'))[0].text).toContain('8 Stände sind älter')
   })
   it('exportiert passende Zahlen mit Exportdatum', () => {
     const r = buildReport({ ...data, items: [...data.items, item({ name: '=1+1', categoryId: 'cat-wohnen' })] }, { plan: true, assets: true, exemptions: true }, NOW, new Date(2026, 7, 20, 14, 5))
@@ -85,5 +88,34 @@ describe('Übersicht und Export', () => {
     const d = await load(demo)
     expect(isDemo(d)).toBe(false)
     expect([d.items.length, d.assets.length, d.snapshots.length, d.exemptions.length]).toEqual([1, 0, 0, 0])
+  })
+})
+
+describe('Tipps und Wissen', () => {
+  const base = { items: [] as PlanItem[], categories: [], assets: [], snapshots: [], exemptions: [] as Exemption[], joint: false }
+  const ids = (p: Partial<Omit<Data, 'meta'>>) => { const d = { ...base, ...p }; return tips(d, overview(d, NOW)).map((t) => t.id) }
+  const income = item({ kind: 'income', amount: 200_000 })
+  const giro = { assets: [{ id: 'g', name: 'Giro', type: 'giro' as const }], snapshots: [{ id: 'g', assetId: 'g', date: NOW, value: 300_000 }] }
+  it('gibt ohne Daten nur Starthilfen', () => {
+    expect(ids({})).toEqual(['plan-start', 'vermoegen-start', 'freistellung-start'])
+    expect(tips(base, overview(base, NOW)).every((t) => t.local)).toBe(true)
+  })
+  it('richtet sich nach den eigenen Zahlen', () => {
+    expect(ids({ items: [income, item({ amount: 100_000 })] })).toEqual(['sparrate', 'budgets', 'vermoegen-start', 'freistellung-start']) // genau 50 %
+    expect(ids({ items: [income, item({ amount: 100_100 })] })[0]).toBe('fixkosten')
+    expect(ids({ items: [income, item({ categoryId: 'cat-sparen' })] })).not.toContain('sparrate')
+    expect(ids({ ...giro, items: [item({ amount: 100_100 })] })).toContain('notgroschen')
+    expect(ids({ ...giro, items: [item({ amount: 100_000 })] })).not.toContain('notgroschen') // genau 3 Monate
+  })
+  it('warnt bei Minus im Plan und zu hohen Aufträgen', () => {
+    const d = { ...base, items: [income, item({ amount: 250_000 })], exemptions: [{ id: 'e', institution: 'B', amount: 100_100 }] }
+    expect(overview(d, NOW).warnings.map((w) => w.to)).toEqual(['/plan', '/freistellung'])
+  })
+  it('findet Begriffe auch über verwandte Wörter', () => {
+    expect(new Set(terms.map((t) => t.id)).size).toBe(terms.length)
+    expect(searchTerms('etf')[0].name).toBe('ETF')
+    expect(searchTerms('Rücklage').map((t) => t.id)).toContain('notgroschen')
+    expect(searchTerms('')).toHaveLength(terms.length)
+    expect(searchTerms('xyz')).toEqual([])
   })
 })

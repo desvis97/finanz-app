@@ -6,10 +6,12 @@ const a = 'font-medium text-accent underline'
 const sections: [string, [string, ReactNode][]][] = [
   ['Loslegen', [
     ['Wie richte ich die App ein?', <>Trage im <Link className={a} to="/plan">Monatsplan</Link> Einnahmen, Fixkosten und Budgets ein. Lege dann unter <Link className={a} to="/vermoegen">Vermögen</Link> Konten, Wertpapiere und Kredite mit ihrem aktuellen Wert an und ergänze deine <Link className={a} to="/freistellung">Freistellungsaufträge</Link>.</>],
+    ['Wie trage ich schnell etwas ein?', 'Auf dem Handy über das Plus unten in der Mitte, am PC über „Neuer Eintrag“ in der Seitenleiste. Das geht von jeder Seite aus.'],
+    ['Wo werden Begriffe erklärt?', <>Tippe auf das Info-Symbol neben einem Begriff oder öffne <Link className={a} to="/wissen">Wissen</Link>. Dort sind alle Begriffe gesammelt.</>],
+    ['Kann ich Tipps abschalten?', <>Ja. Blende einzelne Tipps über das Kreuz aus oder schalte unter <Link className={a} to="/mehr">Einstellungen</Link> alle ab.</>],
     ['Wie installiere ich die App?', <>iPhone: in Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen. Android: im Browsermenü „App installieren“ wählen. PC: auf das Installationssymbol in der Adressleiste klicken. Danach startet die App auch ohne Internet.</>],
   ]],
   ['Monatsplan', [
-    ['Was ist der Unterschied zwischen Fixkosten und Budget?', 'Fixkosten stehen fest, zum Beispiel Miete oder Versicherung. Ein Budget ist der Betrag, den du für einen Bereich höchstens ausgeben möchtest, zum Beispiel für Lebensmittel.'],
     ['Wie zählen jährliche Zahlungen?', 'Die App rechnet jeden Betrag auf den Monat um. 120 € im Jahr zählen also mit 10 € im Monat.'],
     ['Wo trage ich einen Sparplan ein?', 'Als Fixkosten in der Kategorie „Sparen & Investieren“. „Übrig“ zeigt dann, was darüber hinaus bleibt.'],
   ]],
@@ -19,7 +21,6 @@ const sections: [string, [string, ReactNode][]][] = [
     ['Was mache ich nach einem Verkauf?', 'Trage 0 € als neuen Stand ein, dann bleibt der Verlauf erhalten. Löschst du den Eintrag, verschwindet er auch aus dem Verlauf.'],
   ]],
   ['Freistellungsaufträge', [
-    ['Was ist der Höchstbetrag?', '1.000 € im Jahr für Einzelpersonen und 2.000 € für zusammen veranlagte Ehepaare und Lebenspartner. Du kannst ihn beliebig auf mehrere Banken verteilen.'],
     ['Meldet die App etwas an meine Bank?', 'Nein. Sie zeigt nur, was du einträgst. Erteilen und ändern musst du den Auftrag direkt bei der Bank.'],
   ]],
   ['Exportieren', [
