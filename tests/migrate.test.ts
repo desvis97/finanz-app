@@ -73,7 +73,8 @@ describe('Umwandlung des alten Datenmodells', () => {
   it('öffnet Backups aus der alten Version', async () => {
     const file = JSON.stringify({ format: 'finanz-app-backup', version: 1, ...(await encrypt(JSON.stringify({ schema: 1, createdAt: 1, tables: old }), 'passwort123')) })
     const s = await openBackup(file, 'passwort123')
-    expect(s.schema).toBe(2)
+    expect(s.schema).toBe(3)
+    expect(s.tables.goals).toEqual([])
     expect(s.tables.assets).toHaveLength(5)
   })
 })

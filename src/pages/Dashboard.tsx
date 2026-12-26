@@ -4,7 +4,7 @@ import { ChevronRight, Download } from 'lucide-react'
 import { useData } from '../data'
 import { today } from '../lib/date'
 import { overview } from '../lib/overview'
-import { Allocation, CategoryBars, ExemptionBar, PlanSplit } from '../ui/bars'
+import { Allocation, CategoryBars, ExemptionBar, GoalBar, PlanSplit } from '../ui/bars'
 import { ExportDialog } from '../ui/ExportDialog'
 import { buildKpis, KpiDetail, type KpiId } from '../ui/KpiDetail'
 import { Checklist, Welcome } from '../ui/Onboarding'
@@ -22,7 +22,7 @@ export function Dashboard() {
   const [exporting, setExporting] = useState(false)
   const o = useMemo(() => overview(data, now), [data, now])
   const k = buildKpis(o)
-  if (!data.items.length && !data.assets.length && !data.exemptions.length) return <Welcome />
+  if (!data.items.length && !data.assets.length && !data.exemptions.length && !data.goals.length) return <Welcome />
 
   const hero = (id: KpiId) => (
     <button type="button" onClick={() => setOpen(id)} className="block w-full rounded-xl border border-line bg-surface p-5 text-left hover:border-accent">
@@ -58,6 +58,9 @@ export function Dashboard() {
           {data.assets.length ? <Allocation net={o.net} /> : <p className="py-4 text-muted">Trage Konten, Wertpapiere und Kredite mit ihrem aktuellen Stand ein.</p>}
         </Card>
         <Card title="Freistellungsaufträge" info={<Info term="freistellungsauftrag" />} action={more('/freistellung', 'Ansehen')}><ExemptionBar status={o.tax} /></Card>
+        <Card title="Sparziele" className="lg:col-span-2" info={<Info term="sparziel" />} action={more('/ziele', data.goals.length ? 'Ansehen' : 'Ziel anlegen')}>
+          {o.goals.length ? <ul className="grid gap-x-10 gap-y-5 lg:grid-cols-2">{o.goals.slice(0, 4).map((r) => <li key={r.goal.id}><GoalBar row={r} /></li>)}</ul> : <p className="py-4 text-muted">Wofür sparst du? Lege ein Ziel an, dann siehst du den Fortschritt und die nötige Rate im Monat.</p>}
+        </Card>
         {o.history.length > 1 && data.assets.length > 0 && <div className="lg:col-span-2"><Suspense fallback={<Card><div className="h-72" /></Card>}><NetWorthChart rows={o.history} /></Suspense></div>}
       </div>
       {open && <KpiDetail kpi={k[open]} onClose={() => setOpen(null)} />}

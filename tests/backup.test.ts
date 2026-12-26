@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { backupDue, createBackup, openBackup, restoreBackup } from '../src/db/backup'
+import { encrypt } from '../src/lib/crypto'
 import { DATA_TABLES, FinanzDB } from '../src/db/db'
 
 /** Je Tabelle mindestens ein Datensatz mit Umlauten und optionalen Feldern */
 async function filled(name: string) {
   const d = new FinanzDB(name)
-  await d.items.bulkAdd([{ id: 'm', name: 'Miete "warm"; €', kind: 'fixed', amount: 90000, rhythm: 'monthly', categoryId: 'cat-wohnen' }, { id: 'g', name: 'Gehalt', kind: 'income', amount: 99_999_999_999, rhythm: 'yearly' }])
+  await d.items.bulkAdd([{ id: 'm', name: 'Miete "warm"; €', kind: 'fixed', amount: 90000, rhythm: 'monthly', categoryId: 'cat-wohnen', extras: [{ name: 'Service', amount: 1500, rhythm: 'quarterly' }] }, { id: 'g', name: 'Gehalt', kind: 'income', amount: 99_999_999_999, rhythm: 'yearly' }])
   await d.assets.bulkAdd([{ id: 'a', name: 'Girokonto Müller 🏦', type: 'tagesgeld', institution: 'Bank', rate: '2.75', until: '2026-12-31' }, { id: 'b', name: 'Bargeld', type: 'bargeld' }, { id: 'w', name: 'Zuwachs', type: 'wachstum', until: '2027-01-01', stairs: { amount: 500000, start: '2025-01-01', rates: ['1', '2.5'], payout: false } }])
   await d.snapshots.add({ id: 'a:2026-02-01', assetId: 'a', date: '2026-02-01', value: -12345 })
   await d.exemptions.add({ id: 'e', institution: 'Bank', amount: 80100 })
+  await d.goals.add({ id: 'z', name: 'Urlaub', target: 200000, due: '2027-06-30', assetIds: ['a'] })
   await d.settings.add({ id: 'exemptionMode', value: 'joint' })
   return d
 }
@@ -22,6 +24,11 @@ describe('Backup', () => {
     for (const t of DATA_TABLES) expect(before[t].length, t).toBeGreaterThan(0)
     await restoreBackup(await openBackup(await createBackup('ein gutes Passwort', a), 'ein gutes Passwort'), b)
     expect(await dump(b)).toEqual(before)
+  })
+  it('öffnet Backups von vor den Sparzielen', async () => {
+    const snap = { schema: 2, createdAt: 1, tables: { items: [], categories: [], assets: [{ id: 'a' }], snapshots: [], exemptions: [], settings: [] } }
+    const s = await openBackup(JSON.stringify({ format: 'finanz-app-backup', version: 1, ...(await encrypt(JSON.stringify(snap), 'passwort123')) }), 'passwort123')
+    expect([s.schema, s.tables.goals, s.tables.assets.length]).toEqual([3, [], 1])
   })
   it('verrät im Klartext nichts und nutzt jedes Mal neues Salt', async () => {
     const d = await filled('klartext')

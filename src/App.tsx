@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { CircleHelp, GraduationCap, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, ReceiptEuro, ShieldCheck, Tags, type LucideIcon } from 'lucide-react'
+import { CircleHelp, GraduationCap, HardDriveDownload, Landmark, LayoutDashboard, Menu, Plus, ReceiptEuro, ShieldCheck, Tags, Target, type LucideIcon } from 'lucide-react'
 import { Dashboard } from './pages/Dashboard'
 import { PlanPage } from './pages/PlanPage'
 import { Assets } from './pages/Assets'
+import { Goals } from './pages/Goals'
 import { Exemptions } from './pages/Exemptions'
 import { Categories } from './pages/Categories'
 import { Backup } from './pages/Backup'
@@ -20,6 +21,7 @@ const main: Item[] = [
   ['/', 'Übersicht', LayoutDashboard],
   ['/plan', 'Monatsplan', ReceiptEuro],
   ['/vermoegen', 'Vermögen', Landmark],
+  ['/ziele', 'Sparziele', Target],
   ['/freistellung', 'Freistellungsaufträge', ShieldCheck, 'Freistellung'],
 ]
 const secondary: Item[] = [
@@ -29,7 +31,7 @@ const secondary: Item[] = [
   ['/hilfe', 'Hilfe', CircleHelp],
 ]
 /** Auf dem Handy unter „Mehr“; die Leiste unten bietet nur Platz für vier Seiten und das Plus */
-export const mobileMore: Item[] = [main[3], ...secondary]
+export const mobileMore: Item[] = [...main.slice(3), ...secondary]
 const more: Item = ['/mehr', 'Mehr', Menu]
 
 export function App() {
@@ -70,6 +72,7 @@ export function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/plan" element={<PlanPage />} />
           <Route path="/vermoegen" element={<Assets />} />
+          <Route path="/ziele" element={<Goals />} />
           <Route path="/freistellung" element={<Exemptions />} />
           <Route path="/kategorien" element={<Categories />} />
           <Route path="/backup" element={<Backup />} />

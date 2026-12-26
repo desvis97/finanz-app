@@ -112,9 +112,10 @@ function ImportDialog({ file, onClose }: { file: { name: string; text: string };
               {row('Einnahmen, Fixkosten, Budgets', (s) => s.items)}
               {row('Vermögenswerte und Kredite', (s) => s.assets)}
               {row('Freistellungsaufträge', (s) => s.exemptions)}
+              {row('Sparziele', (s) => s.goals)}
             </tbody>
           </table>
-          {now.items + now.assets + now.exemptions > 0 && <p className="rounded-lg bg-warn-soft p-3 text-warn">Die Daten auf diesem Gerät werden vollständig ersetzt. Das lässt sich nicht rückgängig machen. Erstelle im Zweifel vorher ein eigenes Backup.</p>}
+          {now.items + now.assets + now.exemptions + now.goals > 0 && <p className="rounded-lg bg-warn-soft p-3 text-warn">Die Daten auf diesem Gerät werden vollständig ersetzt. Das lässt sich nicht rückgängig machen. Erstelle im Zweifel vorher ein eigenes Backup.</p>}
         </Form>
       </Modal>
     )

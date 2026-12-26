@@ -75,9 +75,21 @@ export function exemptionStatus(d: { exemptions: Exemption[]; assets: Asset[]; s
   const limit = exemptionLimit(d.joint)
   const used = d.exemptions.reduce((s, e) => s + e.amount, 0)
   const missing: string[] = []
-  for (const { asset, value } of assetRows(d, today)) {
+  /** Erwartete Zinsen je Institut, soweit Zinssätze eingetragen sind */
+  const interest: { institution: string; amount: number }[] = []
+  for (const row of assetRows(d, today)) {
+    const { asset, value } = row
     const name = asset.institution
-    if (name && value > 0 && assetTypes[asset.type].taxed && ![...d.exemptions.map((e) => e.institution), ...missing].some((x) => sameName(x, name))) missing.push(name)
+    const earned = asset.type === 'kredit' ? 0 : yearlyInterest(row)
+    if (name && earned > 0) {
+      const known = interest.find((x) => sameName(x.institution, name))
+      if (known) known.amount += earned
+      else interest.push({ institution: name, amount: earned })
+    }
+    if (name && value > 0 && (assetTypes[asset.type].taxed || earned > 0) && ![...d.exemptions.map((e) => e.institution), ...missing].some((x) => sameName(x, name))) missing.push(name)
   }
-  return { limit, used, free: limit - used, missing }
+  const expected = (institution: string) => interest.find((x) => sameName(x.institution, institution))?.amount ?? 0
+  /** Aufträge, die für die erwarteten Zinsen nicht reichen; Fehlbetrag in vollen Euro aufgerundet */
+  const short = d.exemptions.map((e) => ({ institution: e.institution, interest: expected(e.institution), missing: Math.ceil((expected(e.institution) - e.amount) / 100) * 100 })).filter((x) => x.missing > 0)
+  return { limit, used, free: limit - used, missing, expected, short }
 }

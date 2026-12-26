@@ -1,19 +1,21 @@
 import { useState } from 'react'
-import { Landmark, RefreshCw, Repeat, ShieldCheck, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
+import { Landmark, RefreshCw, Repeat, ShieldCheck, Target, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
 import { useData } from '../data'
 import { assetRows, exemptionStatus } from '../lib/assets'
 import { today } from '../lib/date'
 import { AssetForm, UpdateAll } from '../pages/Assets'
+import { GoalForm } from '../pages/Goals'
 import { ExemptionForm } from '../pages/Exemptions'
 import { ItemForm } from '../pages/PlanPage'
 import { Modal } from './ui'
 
-type Choice = 'income' | 'fixed' | 'budget' | 'asset' | 'exemption' | 'update'
+type Choice = 'income' | 'fixed' | 'budget' | 'asset' | 'goal' | 'exemption' | 'update'
 const choices: [Choice, string, string, LucideIcon][] = [
   ['income', 'Einnahme', 'z. B. Gehalt oder Kindergeld', TrendingUp],
   ['fixed', 'Fixkosten', 'z. B. Miete, Versicherung oder Abo', Repeat],
   ['budget', 'Budget', 'z. B. für Lebensmittel oder Freizeit', Wallet],
   ['asset', 'Vermögenswert', 'Konto, Wertpapier, Vorsorge oder Kredit', Landmark],
+  ['goal', 'Sparziel', 'z. B. Urlaub oder Notgroschen', Target],
   ['exemption', 'Freistellungsauftrag', 'Betrag je Bank', ShieldCheck],
   ['update', 'Stände aktualisieren', 'Neue Werte für vorhandenes Vermögen', RefreshCw],
 ]
@@ -24,6 +26,7 @@ export function QuickAdd({ onClose }: { onClose: () => void }) {
   const [choice, setChoice] = useState<Choice | null>(null)
   if (choice === 'income' || choice === 'fixed' || choice === 'budget') return <ItemForm kind={choice} onClose={onClose} />
   if (choice === 'asset') return <AssetForm onClose={onClose} />
+  if (choice === 'goal') return <GoalForm onClose={onClose} />
   if (choice === 'exemption') return <ExemptionForm free={exemptionStatus(data, today()).free} onClose={onClose} />
   if (choice === 'update') return <UpdateAll rows={assetRows(data, today())} onClose={onClose} />
   return (

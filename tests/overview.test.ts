@@ -4,12 +4,13 @@ import type { Data } from '../src/data'
 import { saveSnapshots } from '../src/db/actions'
 import { db, FinanzDB } from '../src/db/db'
 import { isDemo, loadDemo, removeDemo } from '../src/db/demo'
-import type { Exemption, PlanItem, Stairs } from '../src/db/types'
+import type { Exemption, Goal, PlanItem, Stairs } from '../src/db/types'
 import { toCsv } from '../src/export/csv'
 import { buildReport } from '../src/export/report'
 import { toXlsx } from '../src/export/xlsx'
 import { assetRows, ending, exemptionStatus, history, interestTotals, netWorth } from '../src/lib/assets'
 import { averageRate, currentStep, stairsBalance, stairsEnd, stairSteps, stairsTotal } from '../src/lib/stairs'
+import { goalBudget, goalRows, monthsUntil } from '../src/lib/goals'
 import { parseRate } from '../src/lib/money'
 import { overview } from '../src/lib/overview'
 import { searchTerms, terms } from '../src/lib/glossary'
@@ -17,7 +18,7 @@ import { tips } from '../src/lib/tips'
 import { amountPer, plan } from '../src/lib/plan'
 
 const NOW = '2026-08-20'
-const load = async (d: FinanzDB): Promise<Data> => ({ items: await d.items.toArray(), categories: await d.categories.toArray(), assets: await d.assets.toArray(), snapshots: await d.snapshots.toArray(), exemptions: await d.exemptions.toArray(), joint: false, meta: new Map() })
+const load = async (d: FinanzDB): Promise<Data> => ({ items: await d.items.toArray(), categories: await d.categories.toArray(), assets: await d.assets.toArray(), snapshots: await d.snapshots.toArray(), exemptions: await d.exemptions.toArray(), goals: await d.goals.toArray(), joint: false, meta: new Map() })
 let data: Data
 const demo = new FinanzDB('demo')
 beforeAll(async () => { await loadDemo(demo, NOW); data = await load(demo) })
@@ -26,6 +27,11 @@ const item = (p: Partial<PlanItem>): PlanItem => ({ id: Math.random().toString()
 describe('Monatsplan', () => {
   it.each([['weekly', 52_000, 624_000], ['monthly', 12_000, 144_000], ['quarterly', 4_000, 48_000], ['halfyearly', 2_000, 24_000], ['yearly', 1_000, 12_000]] as const)('rechnet %s um', (rhythm, m, y) => {
     expect([amountPer(item({ rhythm }), 'month'), amountPer(item({ rhythm }), 'year')]).toEqual([m, y])
+  })
+  it('rechnet Zusatzkosten auf Monat und Jahr um', () => {
+    const gym = item({ amount: 3_000, extras: [{ name: 'Service', amount: 1_500, rhythm: 'quarterly' }, { name: 'Pauschale', amount: 1_000, rhythm: 'yearly' }] })
+    expect([amountPer(gym, 'month'), amountPer(gym, 'year')]).toEqual([3_583, 43_000])
+    expect(plan([gym], [], 'year').fixed).toBe(43_000)
   })
   it('trennt Fixkosten und Budgets und gruppiert nach Kategorie', () => {
     const cats = [{ id: 'w', name: 'Wohnen', sort: 0 }, { id: 'l', name: 'Leben', sort: 1 }]
@@ -84,7 +90,7 @@ describe('Wachstumssparen', () => {
     expect(stairsBalance(s, '2030-01-01')).toBe(500_000)
   })
   it('zählt das laufende Jahr zu den Zinsen und meldet alte Stände nur nach einer Gutschrift', () => {
-    const data = (stairs: Stairs, date: string) => ({ items: [], categories: [], exemptions: [], joint: false, assets: [{ id: 'w', name: 'W', type: 'wachstum' as const, stairs, until: stairsEnd(stairs) }], snapshots: [{ id: 'w', assetId: 'w', date, value: 500_000 }] })
+    const data = (stairs: Stairs, date: string) => ({ items: [], categories: [], exemptions: [], goals: [], joint: false, assets: [{ id: 'w', name: 'W', type: 'wachstum' as const, stairs, until: stairsEnd(stairs) }], snapshots: [{ id: 'w', assetId: 'w', date, value: 500_000 }] })
     const o = (x: Stairs, date: string) => overview(data(x, date), NOW)
     expect(interestTotals(o(s, '2026-03-01').rows).earned).toBe(10_000)
     expect(o(keep, '2026-03-01').stale).toHaveLength(0)
@@ -100,8 +106,43 @@ describe('Freistellungsaufträge', () => {
   const snapshots = assets.map((a) => ({ id: a.id, assetId: a.id, date: NOW, value: 100 }))
   it('prüft den Höchstbetrag und findet Institute ohne Auftrag', () => {
     const d = { exemptions: [e('Bank B', 80_000), e('X', 30_000)], assets, snapshots }
-    expect(exemptionStatus({ ...d, joint: false }, NOW)).toEqual({ limit: 100_000, used: 110_000, free: -10_000, missing: ['Bank A'] })
+    expect(exemptionStatus({ ...d, joint: false }, NOW)).toMatchObject({ limit: 100_000, used: 110_000, free: -10_000, missing: ['Bank A'], short: [] })
     expect(exemptionStatus({ ...d, joint: true }, NOW).free).toBe(90_000)
+  })
+  it('gleicht erwartete Zinsen je Institut mit dem Auftrag ab', () => {
+    const own = [{ ...assets[0], rate: '2' }, { ...assets[2], institution: 'bank a ', rate: '0.5' }, { ...assets[2], id: '4', rate: '1' }, { id: '5', name: 'Kredit', type: 'kredit' as const, institution: 'Bank A', rate: '9' }]
+    const d = { items: [], categories: [], goals: [], joint: false, exemptions: [e('Bank A', 20_000)], assets: own, snapshots: own.map((a) => ({ id: a.id, assetId: a.id, date: NOW, value: 1_000_010 })) }
+    const s = exemptionStatus(d, NOW)
+    expect(s.expected('BANK A')).toBe(25_000) // 200,00 + 50,00
+    expect(s.short).toEqual([{ institution: 'Bank A', interest: 25_000, missing: 5_000 }])
+    expect(s.missing).toEqual(['Bank C']) // Girokonto mit Zinsen
+    const text = (x: Exemption[]) => { const y = { ...d, exemptions: x }; return tips(y, overview(y, NOW), NOW).map((t) => t.text).join() }
+    expect(text([e('Bank A', 20_000)])).toContain('kannst ihn erhöhen')
+    expect(text([e('Bank A', 20_000), e('X', 80_000)])).toContain('schon verteilt')
+    expect(exemptionStatus({ ...d, exemptions: [e('Bank A', 25_000)] }, NOW).short).toEqual([])
+  })
+})
+
+describe('Sparziele', () => {
+  const assets = [{ id: 't', name: 'Tagesgeld', type: 'tagesgeld' as const }, { id: 'g', name: 'Giro', type: 'giro' as const }]
+  const rows = [{ asset: assets[0], value: 100_000 }, { asset: assets[1], value: -5_000 }]
+  const g = (p: Partial<Goal>): Goal => ({ id: Math.random().toString(), name: 'Ziel', target: 200_000, ...p })
+  const one = (p: Partial<Goal>) => goalRows([g(p)], rows, NOW)[0]
+  it('zählt Monate bis zum Zieldatum', () => {
+    expect(['2026-08-31', '2026-09-01', '2027-08-20'].map((d) => monthsUntil(NOW, d))).toEqual([1, 1, 12])
+  })
+  it('berechnet Fortschritt und Rate', () => {
+    expect(one({ assetIds: ['t', 'g', 'gelöscht'], due: '2026-11-30' })).toMatchObject({ saved: 100_000, missing: 100_000, ratio: 0.5, monthly: 33_334 })
+    expect(one({ saved: 50_000 })).toMatchObject({ saved: 50_000, monthly: null, overdue: false })
+    expect(one({ saved: 250_000, due: '2026-01-01' })).toMatchObject({ reached: true, overdue: false, ratio: 1, monthly: null })
+    expect(one({ saved: 0, due: '2026-08-19' })).toMatchObject({ overdue: true, monthly: null })
+  })
+  it('vergleicht den Bedarf mit Übrigem und geplantem Sparen', () => {
+    const cats = [{ id: 'cat-sparen', name: 'Sparen', sort: 0 }]
+    const p = plan([item({ kind: 'income', amount: 50_000 }), item({ amount: 20_000, categoryId: 'cat-sparen' }), item({ amount: 20_000 })], cats, 'month')
+    const need = (target: number) => goalBudget(goalRows([g({ target, saved: 0, due: '2026-09-20' })], [], NOW), p)
+    expect(need(30_000)).toMatchObject({ need: 30_000, saving: 20_000, available: 30_000, short: 0 })
+    expect(need(30_100).short).toBe(100)
   })
 })
 
@@ -132,12 +173,12 @@ describe('Übersicht und Export', () => {
     await removeDemo(demo)
     const d = await load(demo)
     expect(isDemo(d)).toBe(false)
-    expect([d.items.length, d.assets.length, d.snapshots.length, d.exemptions.length]).toEqual([1, 0, 0, 0])
+    expect([d.items.length, d.assets.length, d.snapshots.length, d.exemptions.length, d.goals.length]).toEqual([1, 0, 0, 0, 0])
   })
 })
 
 describe('Tipps und Wissen', () => {
-  const base = { items: [] as PlanItem[], categories: [], assets: [], snapshots: [], exemptions: [] as Exemption[], joint: false }
+  const base = { items: [] as PlanItem[], categories: [], assets: [], snapshots: [], exemptions: [] as Exemption[], goals: [], joint: false }
   const ids = (p: Partial<Omit<Data, 'meta'>>) => { const d = { ...base, ...p }; return tips(d, overview(d, NOW), NOW).map((t) => t.id) }
   const income = item({ kind: 'income', amount: 200_000 })
   const giro = { assets: [{ id: 'g', name: 'Giro', type: 'giro' as const }], snapshots: [{ id: 'g', assetId: 'g', date: NOW, value: 300_000 }] }

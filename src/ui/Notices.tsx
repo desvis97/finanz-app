@@ -12,7 +12,7 @@ export function Notices() {
   const data = useData()
   const { meta } = data
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW()
-  const hasData = data.items.length + data.assets.length + data.exemptions.length > 0 && !isDemo(data)
+  const hasData = data.items.length + data.assets.length + data.exemptions.length + data.goals.length > 0 && !isDemo(data)
   const firstUse = meta.get('firstUseAt') as number | undefined
   useEffect(() => {
     if (!hasData || firstUse) return

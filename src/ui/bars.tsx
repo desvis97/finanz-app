@@ -2,7 +2,9 @@ import type { NetWorth, exemptionStatus } from '../lib/assets'
 import { classes } from '../lib/assets'
 import { formatEuro, formatPercent } from '../lib/money'
 import type { CategoryGroup, Plan } from '../lib/plan'
-import { Change } from './ui'
+import { formatDate } from '../lib/date'
+import type { GoalRow } from '../lib/goals'
+import { Badge, Change } from './ui'
 
 const FIXED = 'var(--series-1)'
 const BUDGET = 'var(--series-2)'
@@ -84,5 +86,17 @@ export function ExemptionBar({ status: s }: { status: ReturnType<typeof exemptio
       <span aria-hidden className="mt-2 block h-3 overflow-hidden rounded-sm bg-sunken"><span className="block h-full" style={{ width: `${Math.min(100, (s.used / s.limit) * 100)}%`, background: s.free < 0 ? 'var(--loss)' : 'var(--accent)' }} /></span>
       <p className="mt-2 flex items-baseline justify-between gap-3"><span className="text-muted">{s.free < 0 ? 'Zu viel verteilt' : 'Noch frei'}</span><span className={`num text-lg font-semibold ${s.free < 0 ? 'text-loss' : ''}`}>{formatEuro(Math.abs(s.free))}</span></p>
     </>
+  )
+}
+
+/** Fortschritt eines Sparziels */
+export function GoalBar({ row: r, detail }: { row: GoalRow; detail?: boolean }) {
+  return (
+    <span className="block">
+      <span className="flex items-center justify-between gap-3"><span className="min-w-0 truncate font-medium">{r.goal.name}</span>{r.reached ? <Badge tone="accent">Erreicht</Badge> : <span className="num text-sm text-muted">{formatPercent(Math.floor(r.ratio * 100) / 100, 0)}</span>}</span>
+      <span aria-hidden className="mt-1.5 block h-2.5 overflow-hidden rounded-sm bg-sunken"><span className="block h-full bg-accent" style={{ width: `${r.ratio * 100}%` }} /></span>
+      <span className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-sm text-muted"><span className="num">{formatEuro(r.saved)} von {formatEuro(r.goal.target)}</span>{r.goal.due && !r.reached && <span className="num">bis {formatDate(r.goal.due)}</span>}</span>
+      {detail && !r.reached && <span className={`mt-1 block ${r.overdue ? 'text-warn' : ''}`}>{r.overdue ? `Das Zieldatum ist vorbei, es fehlen noch ${formatEuro(r.missing)}.` : r.monthly !== null ? <>Noch {formatEuro(r.missing)}, das sind <strong className="font-semibold whitespace-nowrap">{formatEuro(r.monthly)} im Monat</strong></> : `Noch ${formatEuro(r.missing)}`}</span>}
+    </span>
   )
 }

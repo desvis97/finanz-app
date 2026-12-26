@@ -6,6 +6,8 @@ export interface Category { id: string; name: string; sort: number }
 
 export type ItemKind = 'income' | 'fixed' | 'budget'
 export type Rhythm = 'weekly' | 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'
+/** Zusätzlicher Betrag eines Postens in eigenem Rhythmus, z. B. Servicegebühr im Fitnessstudio */
+export interface Extra { name: string; amount: Cents; rhythm: Rhythm }
 /** Ein Posten im Monatsplan. Der Betrag ist immer positiv und gilt je Rhythmus. */
 export interface PlanItem {
   id: string
@@ -15,6 +17,7 @@ export interface PlanItem {
   rhythm: Rhythm
   /** Nur bei Fixkosten und Budgets */
   categoryId?: string
+  extras?: Extra[]
 }
 
 export type AssetType = 'giro' | 'tagesgeld' | 'festgeld' | 'wachstum' | 'bargeld' | 'etf' | 'aktie' | 'fonds' | 'krypto' | 'vorsorge' | 'sonstige' | 'kredit'
@@ -45,5 +48,7 @@ export interface Asset {
 export interface Snapshot { id: string; assetId: string; date: ISODate; value: Cents }
 
 export interface Exemption { id: string; institution: string; amount: Cents }
+/** Sparziel. Der Fortschritt kommt aus verknüpften Vermögenswerten oder aus `saved`. */
+export interface Goal { id: string; name: string; target: Cents; due?: ISODate; assetIds?: string[]; saved?: Cents }
 export interface Setting { id: string; value: string }
 export interface Meta { key: string; value: string | number }

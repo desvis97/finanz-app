@@ -13,6 +13,7 @@ const sections: [string, [string, ReactNode][]][] = [
   ]],
   ['Monatsplan', [
     ['Wie zählen jährliche Zahlungen?', 'Die App rechnet jeden Betrag auf den Monat um. 120 € im Jahr zählen also mit 10 € im Monat.'],
+    ['Mein Fitnessstudio kostet zusätzlich eine Servicegebühr. Wie trage ich das ein?', 'Öffne den Posten und tippe auf „Zusatzkosten hinzufügen“. Gib Betrag und Rhythmus ein. 30 € im Monat plus 15 € im Quartal ergeben dann 35 € im Monat.'],
     ['Wo trage ich einen Sparplan ein?', 'Als Fixkosten in der Kategorie „Sparen & Investieren“. „Übrig“ zeigt dann, was darüber hinaus bleibt.'],
   ]],
   ['Vermögen', [
@@ -22,7 +23,12 @@ const sections: [string, [string, ReactNode][]][] = [
     ['Wie trage ich eine Anlage ein, deren Zins sich jedes Jahr ändert?', 'Wähle beim Vermögenswert die Art „Wachstumssparen“. Dort gibst du Anlagebetrag, Beginn und für jedes Jahr einen Zinssatz ein. Die App erkennt das laufende Jahr selbst.'],
     ['Was mache ich nach einem Verkauf?', 'Trage 0 € als neuen Stand ein, dann bleibt der Verlauf erhalten. Löschst du den Eintrag, verschwindet er auch aus dem Verlauf.'],
   ]],
+  ['Sparziele', [
+    ['Woher kommt der Fortschritt?', 'Entweder aus verknüpften Posten unter „Vermögen“, dann folgt er deren Ständen. Oder du trägst den gesparten Betrag selbst ein, zum Beispiel wenn mehrere Ziele auf einem Konto liegen. Jeder Posten lässt sich nur mit einem Ziel verknüpfen.'],
+    ['Wie prüft die App, ob meine Ziele passen?', 'Sie vergleicht die nötigen Raten mit dem, was im Monatsplan übrig bleibt, und zählt dazu, was du schon für „Sparen & Investieren“ eingeplant hast. Dein Plan wird dabei nicht verändert.'],
+  ]],
   ['Freistellungsaufträge', [
+    ['Woher kommen die erwarteten Zinsen?', 'Aus den Zinssätzen und Ständen deiner Konten bei dieser Bank. Damit das klappt, muss das Institut gleich geschrieben sein. Dividenden und Kursgewinne kennt die App nicht, plane dafür etwas mehr ein.'],
     ['Meldet die App etwas an meine Bank?', 'Nein. Sie zeigt nur, was du einträgst. Erteilen und ändern musst du den Auftrag direkt bei der Bank.'],
   ]],
   ['Exportieren', [

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useData } from '../data'
 import { db, newId } from '../db/db'
-import type { ItemKind, PlanItem, Rhythm } from '../db/types'
+import type { Extra, ItemKind, PlanItem, Rhythm } from '../db/types'
 import { centsToInput, formatEuro, formatPercent, parseCents } from '../lib/money'
 import { amountPer, plan, rhythms, type Unit } from '../lib/plan'
 import { PlanSplit, SplitBar } from '../ui/bars'
@@ -28,11 +28,12 @@ export function PlanPage() {
 
   const row = (i: PlanItem, sub: string, badge = false) => (
     <li key={i.id}>
-      <button type="button" onClick={() => setForm({ kind: i.kind, item: i })} className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sunken">
+      <button type="button" onClick={() => setForm({ kind: i.kind, item: i })} className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 rounded-lg px-2 py-2 text-left hover:bg-sunken">
         <span className="min-w-0 flex-1"><span className="block truncate font-medium">{i.name}</span><span className="block truncate text-sm text-muted">{sub}</span></span>
         {badge && <Badge>{i.kind === 'fixed' ? 'Fixkosten' : 'Budget'}</Badge>}
         <span className="text-right"><span className="num block font-medium">{formatEuro(amountPer(i, unit))}</span>
-          {i.rhythm !== (unit === 'month' ? 'monthly' : 'yearly') && <span className="num block text-sm text-muted">{formatEuro(i.amount)} {rhythms[i.rhythm].per}</span>}</span>
+          {(i.rhythm !== (unit === 'month' ? 'monthly' : 'yearly') || !!i.extras?.length) && <span className="num block text-sm text-muted">{formatEuro(i.amount)} {rhythms[i.rhythm].per}</span>}</span>
+        {i.extras?.map((x, k) => <span key={k} data-extra className="flex w-full justify-between gap-3 text-sm text-muted"><span className="min-w-0 truncate">+ {x.name}</span><span className="num shrink-0">{formatEuro(x.amount)} {rhythms[x.rhythm].per}</span></span>)}
       </button>
     </li>
   )
@@ -76,14 +77,18 @@ export function ItemForm({ kind: initial, item, onClose }: { kind: ItemKind; ite
   const [amount, setAmount] = useState(item ? centsToInput(item.amount) : '')
   const [rhythm, setRhythm] = useState<Rhythm>(item?.rhythm ?? 'monthly')
   const [categoryId, setCategory] = useState(categories.some((c) => c.id === item?.categoryId) ? item!.categoryId! : '')
+  const [extras, setExtras] = useState(item?.extras?.map((x) => ({ ...x, amount: centsToInput(x.amount) })) ?? [])
   const [tried, setTried] = useState(false)
+  const change = (i: number, p: Partial<(typeof extras)[number]>) => setExtras(extras.map((x, k) => (k === i ? { ...x, ...p } : x)))
+  const badCents = (s: string) => (parseCents(s) ?? 0) <= 0
+  const parsed: Extra[] = kind !== 'income' ? extras.map((x) => ({ name: x.name.trim(), rhythm: x.rhythm, amount: parseCents(x.amount) ?? 0 })) : []
   const cents = parseCents(amount)
   const bad = cents === null || cents <= 0
   const spend = kind !== 'income'
   const save = async () => {
     setTried(true)
-    if (!name.trim() || bad || (spend && !categoryId)) return
-    await db.items.put({ id: item?.id ?? newId(), name: name.trim(), kind, amount: cents!, rhythm, ...(spend && { categoryId }) })
+    if (!name.trim() || bad || (spend && !categoryId) || parsed.some((x) => !x.name || x.amount <= 0)) return
+    await db.items.put({ id: item?.id ?? newId(), name: name.trim(), kind, amount: cents!, rhythm, ...(spend && { categoryId }), ...(parsed.length > 0 && { extras: parsed }) })
     onClose()
     toast('Gespeichert.')
   }
@@ -102,7 +107,24 @@ export function ItemForm({ kind: initial, item, onClose }: { kind: ItemKind; ite
           <Field label="Betrag in €" error={tried && bad && 'Bitte einen Betrag eingeben'}><NumberInput value={amount} onChange={setAmount} /></Field>
           <Field label="Rhythmus"><Select value={rhythm} onChange={setRhythm} options={Object.entries(rhythms).map(([k, v]) => [k as Rhythm, v.label])} /></Field>
         </div>
-        {!bad && rhythm !== 'monthly' && <p className="text-sm text-muted">Das sind {formatEuro(amountPer({ amount: cents!, rhythm }, 'month'))} im Monat.</p>}
+        {spend && (
+          <fieldset className="min-w-0 space-y-3">
+            {extras.map((x, i) => (
+              <div key={i} className="rounded-lg border border-line p-3">
+                <div className="flex items-start gap-1">
+                  <div className="min-w-0 flex-1"><Field label="Zusatzkosten" error={tried && !x.name.trim() && 'Bitte eine Bezeichnung eingeben'}><TextInput value={x.name} onChange={(name) => change(i, { name })} placeholder="z. B. Servicegebühr" /></Field></div>
+                  <button type="button" aria-label={`${x.name.trim() || 'Zusatzkosten'} entfernen`} onClick={() => setExtras(extras.filter((_, k) => k !== i))} className="mt-6 grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken"><Trash2 size={18} aria-hidden /></button>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <Field label="Zusatzbetrag" error={tried && badCents(x.amount) && 'Bitte einen Betrag eingeben'}><NumberInput value={x.amount} onChange={(amount) => change(i, { amount })} /></Field>
+                  <Field label="Wie oft?"><Select value={x.rhythm} onChange={(rhythm) => change(i, { rhythm })} options={Object.entries(rhythms).map(([k, v]) => [k as Rhythm, v.label])} /></Field>
+                </div>
+              </div>
+            ))}
+            <Button variant="ghost" className="-ml-3" onClick={() => setExtras([...extras, { name: '', amount: '', rhythm: 'quarterly' }])}><Plus size={18} aria-hidden /> Zusatzkosten hinzufügen</Button>
+          </fieldset>
+        )}
+        {!bad && (rhythm !== 'monthly' || parsed.length > 0) && <p className="rounded-lg bg-accent-soft p-3">Das sind {parsed.length > 0 && 'zusammen '}<strong>{formatEuro(amountPer({ amount: cents!, rhythm, extras: parsed }, 'month'))} im Monat</strong>.</p>}
         {spend && <Field label="Kategorie" error={tried && !categoryId && 'Bitte eine Kategorie wählen'}><Select value={categoryId} onChange={setCategory} options={[['', 'Bitte wählen'], ...categories.map((c): [string, string] => [c.id, c.name])]} /></Field>}
       </Form>
     </Modal>

@@ -1,11 +1,11 @@
 import { decrypt, encrypt, type Encrypted } from '../lib/crypto'
 import { migrate, OLD_TABLES, type OldTables } from './migrate'
-import { DATA_TABLES, dataTables, db as defaultDb, DB_VERSION, type DataTable, type FinanzDB } from './db'
+import { DATA_TABLES, dataTables, db as defaultDb, DB_VERSION, V2_TABLES, type DataTable, type FinanzDB } from './db'
 
 const FORMAT = 'finanz-app-backup'
 type Tables = Record<DataTable, { id: string }[]>
 export interface Snapshot { schema: number; createdAt: number; tables: Tables }
-export interface Summary { items: number; assets: number; exemptions: number; lastValue?: string }
+export interface Summary { items: number; assets: number; exemptions: number; goals: number; lastValue?: string }
 
 async function readTables(d: FinanzDB): Promise<Tables> {
   return d.transaction('r', dataTables(d), async () => {
@@ -36,7 +36,11 @@ export async function openBackup(file: string, password: string): Promise<Snapsh
   }
   if (snap.schema === 1) {
     check(OLD_TABLES)
-    return { ...snap, schema: DB_VERSION, tables: migrate(snap.tables as unknown as OldTables) }
+    return { ...snap, schema: DB_VERSION, tables: { ...migrate(snap.tables as unknown as OldTables), goals: [] } }
+  }
+  if (snap.schema === 2) {
+    check(V2_TABLES)
+    return { ...snap, schema: DB_VERSION, tables: { ...snap.tables, goals: [] } }
   }
   check(DATA_TABLES)
   return snap
@@ -52,9 +56,9 @@ export async function restoreBackup(snap: Snapshot, d = defaultDb) {
   })
 }
 
-export function summarize(t: Pick<Tables, 'items' | 'assets' | 'snapshots' | 'exemptions'>): Summary {
+export function summarize(t: Pick<Tables, 'items' | 'assets' | 'snapshots' | 'exemptions' | 'goals'>): Summary {
   const dates = (t.snapshots as unknown as { date: string }[]).map((x) => x.date).sort()
-  return { items: t.items.length, assets: t.assets.length, exemptions: t.exemptions.length, lastValue: dates.at(-1) }
+  return { items: t.items.length, assets: t.assets.length, exemptions: t.exemptions.length, goals: t.goals.length, lastValue: dates.at(-1) }
 }
 
 export const BACKUP_REMINDER_DAYS = 14

@@ -4,7 +4,7 @@ import { defaultCategories } from './categories'
 import { migrate, OLD_TABLES, type OldTables } from './migrate'
 
 /** Stand des Datenmodells in Backups (unabhängig von der Dexie-Version) */
-export const DB_VERSION = 2
+export const DB_VERSION = 3
 
 export class FinanzDB extends Dexie {
   items!: EntityTable<T.PlanItem, 'id'>
@@ -12,6 +12,7 @@ export class FinanzDB extends Dexie {
   assets!: EntityTable<T.Asset, 'id'>
   snapshots!: EntityTable<T.Snapshot, 'id'>
   exemptions!: EntityTable<T.Exemption, 'id'>
+  goals!: EntityTable<T.Goal, 'id'>
   settings!: EntityTable<T.Setting, 'id'>
   /** Nur für dieses Gerät, nicht im Backup */
   meta!: EntityTable<T.Meta, 'key'>
@@ -30,18 +31,21 @@ export class FinanzDB extends Dexie {
       const old = Object.fromEntries(await Promise.all(OLD_TABLES.map(async (t) => [t, await tx.table(t).toArray()]))) as unknown as OldTables
       const next = migrate(old)
       await tx.table('categories').clear()
-      for (const t of DATA_TABLES) await tx.table(t).bulkAdd(next[t])
+      for (const t of V2_TABLES) await tx.table(t).bulkAdd(next[t])
     })
     this.version(3).stores({
       categories: 'id',
       ...Object.fromEntries(OLD_TABLES.filter((t) => t !== 'categories').map((t) => [t, null])),
     })
+    this.version(4).stores({ goals: 'id' })
     this.on('populate', (tx) => tx.table('categories').bulkAdd(defaultCategories()))
   }
 }
 
+/** Tabellen in Backups mit Stand 2, vor den Sparzielen */
+export const V2_TABLES = ['items', 'categories', 'assets', 'snapshots', 'exemptions', 'settings'] as const
 /** Alle Tabellen, die zum Datenbestand gehören (alles außer meta). */
-export const DATA_TABLES = ['items', 'categories', 'assets', 'snapshots', 'exemptions', 'settings'] as const
+export const DATA_TABLES = [...V2_TABLES, 'goals'] as const
 export type DataTable = (typeof DATA_TABLES)[number]
 
 export const db = new FinanzDB()

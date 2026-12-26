@@ -2,7 +2,7 @@ import type { Data } from '../data'
 import type { ItemKind } from '../db/types'
 import { assetRows, assetTypes, classes, exemptionStatus, netWorth } from '../lib/assets'
 import { formatDate, type ISODate } from '../lib/date'
-import { formatRate } from '../lib/money'
+import { formatEuro, formatRate } from '../lib/money'
 import { amountPer, plan, rhythms, type Plan } from '../lib/plan'
 
 export const TITLE = 'Finanzübersicht'
@@ -25,7 +25,7 @@ export function buildReport(d: Omit<Data, 'meta'>, o: ExportOptions, today: ISOD
   const section = (title: string, kind: ItemKind, one: string) => ({
     title, month: month[kind], year: year[kind],
     rows: d.items.filter((i) => i.kind === kind).map((i): PlanRow => ({
-      kind: one, name: i.name, rhythm: rhythms[i.rhythm].label, amount: i.amount, month: amountPer(i, 'month'), year: amountPer(i, 'year'),
+      kind: one, name: i.extras?.length ? `${i.name} (zusätzlich ${i.extras.map((x) => `${x.name} ${formatEuro(x.amount)} ${rhythms[x.rhythm].per}`).join(', ')})` : i.name, rhythm: rhythms[i.rhythm].label, amount: i.amount, month: amountPer(i, 'month'), year: amountPer(i, 'year'),
       category: kind === 'income' ? '' : d.categories.find((c) => c.id === i.categoryId)?.name ?? 'Ohne Kategorie',
     })).sort((a, b) => b.year - a.year),
   })

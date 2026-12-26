@@ -8,9 +8,9 @@ export const rhythms: Record<Rhythm, { label: string; per: string; year: number 
   yearly: { label: 'Jährlich', per: 'pro Jahr', year: 1 },
 }
 export type Unit = 'month' | 'year'
-/** Betrag eines Postens, umgerechnet auf Monat oder Jahr */
-export const amountPer = (i: Pick<PlanItem, 'amount' | 'rhythm'>, unit: Unit) => {
-  const year = i.amount * rhythms[i.rhythm].year
+/** Betrag eines Postens samt Zusatzkosten, umgerechnet auf Monat oder Jahr */
+export const amountPer = (i: Pick<PlanItem, 'amount' | 'rhythm' | 'extras'>, unit: Unit) => {
+  const year = [i, ...(i.extras ?? [])].reduce((s, x) => s + x.amount * rhythms[x.rhythm].year, 0)
   return unit === 'year' ? year : Math.round(year / 12)
 }
 
