@@ -1,10 +1,36 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
+import type { Transaction } from '../db/types'
+import { sumFlows } from '../lib/balance'
+import { formatMonth, monthOf, monthStart, type ISODate } from '../lib/date'
 import { formatEuro, formatPercent } from '../lib/money'
 import type { NetWorth } from '../lib/networth'
 import type { CategorySum } from '../lib/reports'
-import { cx } from './ui'
+import { Card, Change, cx, Segmented } from './ui'
+
+/** Einnahmen und Ausgaben eines Zeitraums als zwei Balken mit gemeinsamem Maßstab */
+export function FlowSplit({ txs, today }: { txs: Transaction[]; today: ISODate }) {
+  const [mode, setMode] = useState<'month' | 'year'>('month')
+  const month = monthOf(today)
+  const from = mode === 'month' ? monthStart(month) : `${today.slice(0, 4)}-01-01`
+  const f = sumFlows(txs, from, today)
+  const max = Math.max(1, f.income, f.expense)
+  const bar = (label: string, type: 'income' | 'expense', color: string) => (
+    <Link to={`/buchungen?type=${type}&from=${from}&to=${today}`} className="group block rounded-lg py-2">
+      <span className="flex items-baseline justify-between gap-3"><span className="group-hover:underline">{label}</span><span className="num text-lg font-semibold">{formatEuro(f[type])}</span></span>
+      <span aria-hidden className="mt-2 block h-5 rounded-r-sm bg-sunken"><span className="block h-full rounded-r-sm" style={{ width: `${(f[type] / max) * 100}%`, background: color }} /></span>
+    </Link>
+  )
+  return (
+    <Card title="Einnahmen und Ausgaben" action={<div className="w-40 shrink-0"><Segmented label="Zeitraum" value={mode} onChange={setMode} options={[['month', 'Monat'], ['year', 'Jahr']]} /></div>}>
+      <p className="mb-2 text-sm text-muted">{mode === 'month' ? formatMonth(month) : `Jahr ${today.slice(0, 4)}`}, bisher</p>
+      {bar('Einnahmen', 'income', 'var(--series-1)')}
+      {bar('Ausgaben', 'expense', 'var(--series-2)')}
+      <p className="mt-3 flex items-baseline justify-between border-t border-line pt-4 font-semibold"><span>{f.surplus < 0 ? 'Mehr ausgegeben als eingenommen' : 'Übrig'}</span><Change className="text-lg" cents={f.surplus} /></p>
+    </Card>
+  )
+}
 
 /** Aufteilung des Vermögens. Jede Anlageklasse behält ihre feste Farbe. */
 export function Allocation({ net }: { net: NetWorth }) {

@@ -8,9 +8,9 @@ import { insights } from '../lib/insights'
 import { kpis } from '../lib/kpi'
 import { formatEuro } from '../lib/money'
 import { netWorthHistory } from '../lib/networth'
-import { byCategory, monthlyFlows } from '../lib/reports'
+import { byCategory } from '../lib/reports'
 import { upcoming } from '../lib/upcoming'
-import { CategoryBars } from '../ui/bars'
+import { CategoryBars, FlowSplit } from '../ui/bars'
 import { buildKpis, KpiDetail, ToneLabel, type KpiId } from '../ui/KpiDetail'
 import { Checklist, Welcome } from '../ui/Onboarding'
 import { TransactionRow } from '../ui/TransactionRow'
@@ -18,7 +18,6 @@ import { Card, cx, PageHeader } from '../ui/ui'
 import { TransactionEditor } from './Transactions'
 
 const NetWorthChart = lazy(() => import('../ui/charts').then((m) => ({ default: m.NetWorthChart })))
-const FlowChart = lazy(() => import('../ui/charts').then((m) => ({ default: m.FlowChart })))
 const tiles: KpiId[] = ['surplus', 'spending', 'savings', 'fixed', 'reserve', 'debt', 'depot']
 const more = (to: string, label: string) => <Link to={to} className="py-2 text-sm font-medium whitespace-nowrap text-accent hover:underline">{label}</Link>
 
@@ -32,14 +31,12 @@ export function Dashboard() {
     k: buildKpis(kpis(data, now)),
     hints: insights(data, now),
     history: netWorthHistory(data, now, 12),
-    flows: monthlyFlows(data.transactions, month, 12),
     cats: byCategory(data.transactions, data.categoryById, 'expense', monthStart(month), now),
     next: upcoming(data, now, 30),
   }), [data, now, month])
   if (!data.accounts.length && !data.transactions.length) return <Welcome />
 
   const shown = tiles.filter((id) => (id !== 'depot' || data.securities.length > 0) && (id !== 'debt' || data.loans.length > 0))
-  const firstFlow = v.flows.findIndex((f) => f.income || f.expense)
   const loading = <Card><div className="h-72" /></Card>
   return (
     <>
@@ -83,7 +80,7 @@ export function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Suspense fallback={loading}><NetWorthChart rows={v.history} /></Suspense>
-        {firstFlow >= 0 && <Suspense fallback={loading}><FlowChart rows={v.flows.slice(firstFlow)} /></Suspense>}
+        <FlowSplit txs={data.transactions} today={now} />
         <Card title={`Ausgaben im ${formatMonth(month)}`} action={more('/auswertungen', 'Alle ansehen')}>
           {v.cats.length ? <CategoryBars list={v.cats} limit={5} from={monthStart(month)} to={monthEnd(month)} /> : <p className="py-4 text-muted">In diesem Monat gibt es noch keine Ausgaben.</p>}
         </Card>

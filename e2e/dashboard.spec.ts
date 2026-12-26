@@ -11,6 +11,11 @@ test('Beispieldaten, erklärte Kennzahlen, Auswertung, Aufräumen', async ({ pag
   await expect(page.getByRole('heading', { name: 'Das Wichtigste' })).toBeVisible()
   await expect(page.locator('.recharts-surface').first()).toBeVisible()
   await noOverflow(page)
+  const split = page.locator('section', { has: page.getByRole('heading', { name: 'Einnahmen und Ausgaben' }) })
+  await expect(split.locator('.recharts-surface')).toHaveCount(0)
+  await split.getByRole('button', { name: 'Jahr' }).click()
+  await expect(split.getByText(/^Jahr \d{4}, bisher$/)).toBeVisible()
+  await noOverflow(page)
   for (const name of ['Nettovermögen', 'Überschuss im Monat', 'Ausgaben im Monat', 'Sparquote', 'Fixkostenquote', 'Notgroschen', 'Schuldenquote', 'Depotentwicklung']) {
     await page.getByRole('button', { name: new RegExp('^' + name) }).click()
     await expect(page.getByRole('heading', { name: 'Was bedeutet das?' })).toBeVisible()
