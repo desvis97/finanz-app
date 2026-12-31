@@ -6,7 +6,7 @@ Web-App für den Überblick über die eigenen Finanzen, bewusst **ohne einzelne 
 
 - **Übersicht** mit Kennzahlen, die sich per Klick erklären und vorrechnen
 - **Monatsplan**: Einnahmen, Fixkosten und Budgets, mit Zusatzkosten in eigenem Rhythmus, nach Art oder Kategorie, pro Monat oder Jahr
-- **Vermögen**: Konten, Wertpapiere, Krypto, Vorsorge und Kredite je Institut, jeder Stand mit Datum, dazu Zinssatz (auch je Jahr beim Wachstumssparen), geschätzte Zinsen und Hinweis vor dem Ende von Zinsgarantie oder Laufzeit
+- **Vermögen**: Konten, Wertpapiere, Krypto, Vorsorge und Kredite je Institut, jeder Stand mit Datum, dazu Zinssatz (auch je Jahr beim Wachstumssparen), geschätzte Zinsen, Markierung als Notgroschen und Hinweis vor dem Ende von Zinsgarantie oder Laufzeit
 - **Sparziele** mit Fortschritt aus verknüpften Konten oder eigener Eingabe, nötiger Rate und Abgleich mit dem Monatsplan
 - **Freistellungsaufträge** je Institut, abgeglichen mit den erwarteten Zinsen und geprüft gegen den Sparerpauschbetrag (1.000 € oder 2.000 €)
 - **Wissen und Tipps**: Begriffe per Info-Symbol erklärt, Tipps passend zu den eigenen Zahlen, abschaltbar

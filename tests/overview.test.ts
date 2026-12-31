@@ -4,7 +4,7 @@ import type { Data } from '../src/data'
 import { saveSnapshots } from '../src/db/actions'
 import { db, FinanzDB } from '../src/db/db'
 import { isDemo, loadDemo, removeDemo } from '../src/db/demo'
-import type { Exemption, Goal, PlanItem, Stairs } from '../src/db/types'
+import type { AssetType, Exemption, Goal, PlanItem, Stairs } from '../src/db/types'
 import { toCsv } from '../src/export/csv'
 import { buildReport } from '../src/export/report'
 import { toXlsx } from '../src/export/xlsx'
@@ -205,6 +205,12 @@ describe('Tipps und Wissen', () => {
     expect(ids({ items: [income, item({ categoryId: 'cat-sparen' })] })).not.toContain('sparrate')
     expect(ids({ ...giro, items: [item({ amount: 100_100 })] })).toContain('notgroschen')
     expect(ids({ ...giro, items: [item({ amount: 100_000 })] })).not.toContain('notgroschen') // genau 3 Monate
+  })
+  it('zählt markierte Posten zusätzlich zum Notgroschen, Kredite nie', () => {
+    const a = (id: string, type: AssetType, reserve?: true) => ({ id, name: id, type, ...(reserve && { reserve }) })
+    const assets = [a('g', 'giro'), a('w', 'wachstum', true), a('e', 'etf'), a('k', 'kredit', true), a('t', 'tagesgeld', true)]
+    const o = overview({ ...base, items: [item({ amount: 100_000 })], assets, snapshots: assets.map((x) => ({ id: x.id, assetId: x.id, date: NOW, value: 100_000 })) }, NOW)
+    expect([o.cash, o.liquid, o.reserve, o.marked.map((r) => r.asset.id)]).toEqual([200_000, 300_000, 3, ['w']])
   })
   it('warnt bei Minus im Plan und zu hohen Aufträgen', () => {
     const d = { ...base, items: [income, item({ amount: 250_000 })], exemptions: [{ id: 'e', institution: 'B', amount: 100_100 }] }

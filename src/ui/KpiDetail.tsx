@@ -45,9 +45,9 @@ export function buildKpis(o: Overview): Record<KpiId, Kpi> {
     },
     reserve: {
       label: 'Notgroschen', value: months ? `${months} Monate` : '–', sub: months ? 'Ausgaben gedeckt' : 'Noch keine Ausgaben geplant',
-      what: 'So lange könntest du deine geplanten Ausgaben allein aus schnell verfügbarem Geld bezahlen.',
-      rows: [['Girokonten, Tagesgeld, Bargeld', formatEuro(o.liquid)], ['Geplante Ausgaben im Monat', formatEuro(p.expense)], ['Reicht für', months ? `${months} Monate` : '–', true]],
-      context: 'Eine verbreitete Faustregel sind drei bis sechs Monatsausgaben. Bei schwankendem Einkommen oder mit Familie eher mehr.',
+      what: 'So lange könntest du deine geplanten Ausgaben allein aus deinem Notgroschen bezahlen.',
+      rows: [['Girokonten, Tagesgeld, Bargeld', formatEuro(o.cash)], ...(o.marked.length ? [[`Von dir markiert: ${o.marked.map((r) => r.asset.name).join(', ')}`, formatEuro(o.liquid - o.cash)] as RowT] : []), ['Geplante Ausgaben im Monat', formatEuro(p.expense)], ['Reicht für', months ? `${months} Monate` : '–', true]],
+      context: 'Eine verbreitete Faustregel sind drei bis sechs Monatsausgaben. Bei schwankendem Einkommen oder mit Familie eher mehr. Unter „Vermögen“ kannst du weitere Posten als Notgroschen markieren.',
       link: ['/vermoegen', 'Vermögen ansehen'],
     },
     tax: {

@@ -1,7 +1,7 @@
 import { stairsBalance } from './stairs'
 import { goalBudget, goalRows } from './goals'
 import type { Data } from '../data'
-import { assetRows, ending, exemptionStatus, history, netWorth } from './assets'
+import { assetRows, ending, exemptionStatus, history, isLiquid, netWorth } from './assets'
 import { diffDays, type ISODate } from './date'
 import { formatEuro } from './money'
 import { plan } from './plan'
@@ -14,7 +14,11 @@ export function overview(d: Omit<Data, 'meta'>, today: ISODate) {
   const rows = assetRows(d, today)
   const net = netWorth(rows)
   const tax = exemptionStatus(d, today)
-  const liquid = rows.filter((r) => ['giro', 'tagesgeld', 'bargeld'].includes(r.asset.type)).reduce((s, r) => s + r.value, 0)
+  const sum = (list: typeof rows) => list.reduce((s, r) => s + r.value, 0)
+  const cash = sum(rows.filter((r) => isLiquid(r.asset.type)))
+  /** Selbst als Notgroschen markiert */
+  const marked = rows.filter((r) => r.asset.reserve && !isLiquid(r.asset.type) && r.asset.type !== 'kredit')
+  const liquid = cash + sum(marked)
   // Beim Wachstumssparen ändert sich das Guthaben nur, wenn Zinsen gutgeschrieben werden.
   const stale = rows.filter((r) => !r.date || (diffDays(r.date, today) > STALE_DAYS && !(r.asset.stairs && stairsBalance(r.asset.stairs, r.date) === stairsBalance(r.asset.stairs, today))))
 
@@ -23,7 +27,7 @@ export function overview(d: Omit<Data, 'meta'>, today: ISODate) {
   if (p.income > 0 && p.left < 0) warnings.push({ text: `Du planst monatlich ${formatEuro(-p.left)} mehr Ausgaben als Einnahmen.`, to: '/plan', action: 'Plan prüfen' })
   if (tax.free < 0) warnings.push({ text: `Deine Freistellungsaufträge liegen ${formatEuro(-tax.free)} über dem Höchstbetrag.`, to: '/freistellung', action: 'Anpassen' })
   return {
-    plan: p, goals, goalBudget: goalBudget(goals, p), rows, net, tax, liquid, stale, ending: ending(rows, today), warnings, history: history(d, today),
+    plan: p, goals, goalBudget: goalBudget(goals, p), rows, net, tax, liquid, cash, marked, stale, ending: ending(rows, today), warnings, history: history(d, today),
     fixedRatio: p.income > 0 ? p.fixed / p.income : null,
     reserve: p.expense > 0 ? liquid / p.expense : null,
   }

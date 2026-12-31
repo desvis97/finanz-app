@@ -24,6 +24,16 @@ export const assetTypes: Record<AssetType, { label: string; cls: AssetClass; val
   kredit: { label: 'Kredit', cls: 'debts', value: 'Restschuld', rate: 'Sollzins in % p. a.' },
 }
 
+/** Schnell verfügbar und deshalb immer Teil des Notgroschens */
+export const isLiquid = (type: AssetType) => type === 'giro' || type === 'tagesgeld' || type === 'bargeld'
+/** Was beim Zählen als Notgroschen zu bedenken ist */
+export function reserveNote(type: AssetType) {
+  if (assetTypes[type].cls === 'securities' || type === 'krypto') return 'Der Wert kann schwanken. Gerade wenn du das Geld brauchst, kann er niedriger sein.'
+  if (type === 'vorsorge') return 'Vorsorge ist meist bis zum Ruhestand gebunden. Prüfe, ob du vorher an das Geld kommst.'
+  if (type === 'festgeld' || type === 'wachstum') return 'Prüfe im Vertrag, ob und mit welcher Frist du vorzeitig an das Geld kommst.'
+  return 'Prüfe, wie schnell du daraus Geld machen kannst.'
+}
+
 /** Letzter Stand bis einschließlich `date` */
 export function latest(assetId: string, snapshots: Snapshot[], date: ISODate): Snapshot | undefined {
   let best: Snapshot | undefined

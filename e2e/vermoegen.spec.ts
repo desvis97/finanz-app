@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addAsset, noOverflow } from './helpers'
+import { addAsset, addItem, noOverflow } from './helpers'
 
 test('Stände je Wertpapier und Freistellungsaufträge', async ({ page }) => {
   await addAsset(page, 'Girokonto', 'Giro', 'Sparkasse', '1.500', '2026-06-01')
@@ -101,4 +101,31 @@ test('Wachstumssparen mit Zinssatz je Jahr', async ({ page }, info) => {
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await row.click()
   await expect(dialog).toContainText(/Zinsen insgesamt500,00/)
+})
+
+test('Festgeld als Notgroschen markieren', async ({ page }, info) => {
+  await addItem(page, 'Fixkosten', 'Miete', '1.000', 'Wohnen')
+  await addAsset(page, 'Girokonto', 'Giro', 'Bank', '1.000', '2026-06-01')
+  await addAsset(page, 'Festgeld', 'Reserve', 'Bank', '4.000', '2026-06-01')
+  await page.goto('./#/')
+  const kpi = page.getByRole('button', { name: /^Notgroschen/ })
+  await expect(kpi).toContainText('1 Monate')
+  await page.goto('./#/vermoegen')
+  const row = page.getByRole('button', { name: /^Reserve/ })
+  await row.click()
+  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByLabel('Zählt als Notgroschen').check()
+  await expect(page.getByRole('dialog')).toContainText('Prüfe im Vertrag')
+  await noOverflow(page)
+  await page.screenshot({ path: `test-results/notgroschen-form-${info.project.name}.png` })
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(row).toContainText('Notgroschen')
+  await page.screenshot({ path: `test-results/notgroschen-liste-${info.project.name}.png` })
+  await page.goto('./#/')
+  await expect(kpi).toContainText('5 Monate')
+  await kpi.click()
+  await expect(page.getByRole('dialog')).toContainText(/Von dir markiert: Reserve4\.000,00/)
+  await noOverflow(page)
+  await page.screenshot({ path: `test-results/notgroschen-kpi-${info.project.name}.png` })
 })

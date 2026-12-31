@@ -40,6 +40,8 @@ export interface Asset {
   rate?: string
   /** Laufzeitende (Festgeld) oder Ende der Zinsgarantie (Tagesgeld) */
   until?: ISODate
+  /** Zählt zusätzlich zum Notgroschen; Girokonto, Tagesgeld und Bargeld zählen immer */
+  reserve?: true
   /** Nur bei Wachstumssparen; `until` ist dann das daraus berechnete Laufzeitende */
   stairs?: Stairs
 }
