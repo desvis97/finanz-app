@@ -8,10 +8,11 @@ import type { AssetType, Exemption, Goal, PlanItem, Stairs } from '../src/db/typ
 import { toCsv } from '../src/export/csv'
 import { buildReport } from '../src/export/report'
 import { toXlsx } from '../src/export/xlsx'
-import { assetRows, ending, exemptionStatus, history, interestTotals, netWorth } from '../src/lib/assets'
+import { assetRows, ending, exemptionStatus, interestTotals, netWorth } from '../src/lib/assets'
 import { averageRate, currentStep, stairsBalance, stairsEnd, stairSteps, stairsTotal } from '../src/lib/stairs'
 import { goalBudget, goalRows, monthsUntil } from '../src/lib/goals'
 import { parseRate } from '../src/lib/money'
+import { timeline, type Step } from '../src/lib/timeline'
 import { overview } from '../src/lib/overview'
 import { searchTerms, terms } from '../src/lib/glossary'
 import { tips } from '../src/lib/tips'
@@ -47,7 +48,14 @@ describe('Vermögen', () => {
   const snapshots = [s('g', '2026-06-10', 1_000), s('g', '2026-08-01', 1_500), s('e', '2026-07-31', 10_000), s('k', '2026-06-10', 4_000)]
   it('nutzt je Posten den letzten Stand und zieht Kredite ab', () => {
     expect(netWorth(assetRows({ assets, snapshots }, NOW))).toMatchObject({ assets: 11_500, debts: 4_000, total: 7_500 })
-    expect(history({ assets, snapshots }, NOW)).toEqual([{ month: '2026-06', total: -3_000 }, { month: '2026-07', total: 7_000 }, { month: '2026-08', total: 7_500 }])
+    const t = (step: Step, now = NOW) => timeline({ assets, snapshots }, now, step).map((r) => [r.id, r.total])
+    expect(t('month')).toEqual([['2026-06', -3_000], ['2026-07', 7_000], ['2026-08', 7_500]])
+    expect(t('date')).toEqual([['2026-06-10', -3_000], ['2026-07-31', 7_000], ['2026-08-01', 7_500]])
+    expect(t('date', '2026-07-31')).toHaveLength(2)
+    expect(t('year', '2028-02-01')).toEqual([['2026', 7_500], ['2027', 7_500], ['2028', 7_500]])
+    expect(t('month', '2029-01-01')).toHaveLength(24)
+    expect(t('month', '2026-06-01')).toEqual([])
+    expect(timeline({ assets, snapshots }, NOW, 'date')[2]).toMatchObject({ accounts: 1_500, securities: 10_000, debts: -4_000, label: '01.08.2026', short: '01.08.26' })
   })
   it('ersetzt einen Stand vom selben Tag und behält ältere', async () => {
     await saveSnapshots('2026-08-01', [{ assetId: 'z', value: 1 }])
@@ -151,8 +159,8 @@ describe('Übersicht und Export', () => {
     const o = overview(data, NOW)
     expect(o.plan.left).toBe(o.plan.income - o.plan.fixed - o.plan.budget)
     expect(o.plan.groups.reduce((s, g) => s + g.total, 0)).toBe(o.plan.expense)
-    expect(o.history).toHaveLength(6)
-    expect(o.history.at(-1)!.total).toBe(o.net.total)
+    for (const step of ['date', 'month', 'year'] as const) expect(timeline(data, NOW, step).at(-1)!.total).toBe(o.net.total)
+    expect(timeline(data, NOW, 'month')).toHaveLength(6)
     expect(o.warnings).toEqual([])
     expect(tips(data, o, NOW).map((t) => t.page)).toEqual(['/freistellung'])
     expect(tips(data, overview(data, '2026-12-10'), '2026-12-10').map((t) => t.text).join()).toContain('8 Stände sind älter')

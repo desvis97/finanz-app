@@ -17,7 +17,8 @@ const sections: [string, [string, ReactNode][]][] = [
     ['Wo trage ich einen Sparplan ein?', 'Als Fixkosten in der Kategorie „Sparen & Investieren“. „Übrig“ zeigt dann, was darüber hinaus bleibt.'],
   ]],
   ['Vermögen', [
-    ['Wie halte ich mein Vermögen aktuell?', 'Tippe unter „Vermögen“ auf „Aktualisieren“ und trage die neuen Werte ein. Einmal im Monat genügt. Jeder Stand wird mit Datum gespeichert, daraus entsteht der Vermögensverlauf.'],
+    ['Wie halte ich mein Vermögen aktuell?', 'Tippe unter „Vermögen“ auf „Aktualisieren“ und trage die neuen Werte ein. Einmal im Monat genügt. Jeder Stand wird mit Datum gespeichert, daraus entsteht die Vermögensentwicklung.'],
+    ['Wie sehe ich, wie sich mein Vermögen entwickelt?', 'Das Balkendiagramm steht auf der Übersicht und unter „Vermögen“. Du wählst, ob ein Balken für jeden eingetragenen Stand, für einen Monat oder für ein Jahr steht. Tippst du auf einen einzelnen Posten, siehst du dessen eigene Entwicklung, sobald zwei Stände vorhanden sind.'],
     ['Welchen Wert trage ich bei Wertpapieren ein?', 'Den aktuellen Kurswert der gesamten Position in Euro, so wie ihn dein Depot anzeigt. Stückzahl und Kaufpreis brauchst du nicht.'],
     ['Wie lege ich fest, was mein Notgroschen ist?', 'Girokonten, Tagesgeld und Bargeld zählen automatisch. Bei allen anderen Posten außer Krediten setzt du beim Anlegen oder über „Bearbeiten“ das Häkchen „Zählt als Notgroschen“, zum Beispiel beim Wachstumssparen.'],
     ['Wo trage ich Zinssatz und Laufzeit ein?', 'Beim Anlegen oder über „Bearbeiten“ bei Girokonto, Tagesgeld, Festgeld und Kredit. Die App schätzt daraus die Zinsen im Jahr und erinnert dich 30 Tage, bevor Zinsgarantie oder Laufzeit enden, sofern Tipps eingeschaltet sind.'],

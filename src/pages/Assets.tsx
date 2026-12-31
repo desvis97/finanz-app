@@ -11,6 +11,7 @@ import { MAX_YEARS, stairsBalance, stairsEnd } from '../lib/stairs'
 import type { TermId } from '../lib/glossary'
 import { Info } from '../ui/Info'
 import { StairsTable } from '../ui/StairsTable'
+import { AssetChart, WealthChart } from '../ui/lazyCharts'
 import { TipBox } from '../ui/Tips'
 import { DateInput, InstitutionInput, NumberInput, Select, TextInput } from '../ui/fields'
 import { Badge, Button, Card, Check, Empty, Field, Form, Modal, PageHeader, Segmented, useToast } from '../ui/ui'
@@ -63,6 +64,7 @@ export function Assets() {
             )}
             {net.debts > 0 && <p className="mt-1 text-sm text-muted">Vermögen {formatEuro(net.assets)}, Schulden {formatEuro(net.debts)}</p>}
           </Card>
+          {d.snapshots.length > 0 && <div className="mb-4"><WealthChart /></div>}
           <div className="mb-4 max-w-md"><Segmented label="Ansicht" value={view} onChange={setView} options={[['class', 'Nach Art'], ['institution', 'Nach Institut']]} /></div>
           <div className="grid items-start gap-4 lg:grid-cols-2">
             {groups.filter(([, r]) => r.length).map(([title, list]) => (
@@ -205,6 +207,7 @@ function Detail({ row, onClose, onEdit }: { row: AssetRow; onClose: () => void; 
       )}
       {asset.stairs && <StairsTable stairs={asset.stairs} today={today()} />}
       {asset.until && t.until && !asset.stairs && <p className="mt-2 text-muted">{t.until} {formatDate(asset.until)}</p>}
+      {own.length > 1 && <section className="mt-5"><h3 className="mb-2 font-semibold">Entwicklung</h3><AssetChart snapshots={own} label={t.value} /></section>}
       <h3 className="mt-5 mb-2 font-semibold">Neuen Stand eintragen</h3>
       <Form submit="Stand speichern" extra={<Button onClick={onEdit}>Bearbeiten</Button>} onSubmit={async () => {
         setTried(true)

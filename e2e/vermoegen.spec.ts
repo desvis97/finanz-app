@@ -15,7 +15,7 @@ test('Stände je Wertpapier und Freistellungsaufträge', async ({ page }) => {
   await expect(etf).toContainText('10.250,55 €')
   await expect(etf).toContainText('Stand 01.07.2026')
   await etf.click()
-  await expect(page.getByRole('dialog').getByText('01.06.2026')).toBeVisible()
+  await expect(page.getByRole('dialog').getByText('01.06.2026', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Schließen', exact: true }).click()
   await page.getByRole('button', { name: 'Aktualisieren', exact: true }).click()
   await page.getByLabel('Stand vom', { exact: true }).fill('2026-08-01')

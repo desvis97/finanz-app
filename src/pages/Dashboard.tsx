@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Download } from 'lucide-react'
 import { useData } from '../data'
@@ -9,10 +9,10 @@ import { ExportDialog } from '../ui/ExportDialog'
 import { buildKpis, KpiDetail, type KpiId } from '../ui/KpiDetail'
 import { Checklist, Welcome } from '../ui/Onboarding'
 import { TipBox, Warnings } from '../ui/Tips'
+import { WealthChart } from '../ui/lazyCharts'
 import { Info } from '../ui/Info'
 import { Button, Card, PageHeader } from '../ui/ui'
 
-const NetWorthChart = lazy(() => import('../ui/charts').then((m) => ({ default: m.NetWorthChart })))
 const more = (to: string, label: string) => <Link to={to} className="py-2 text-sm font-medium whitespace-nowrap text-accent hover:underline">{label}</Link>
 
 export function Dashboard() {
@@ -61,7 +61,7 @@ export function Dashboard() {
         <Card title="Sparziele" className="lg:col-span-2" info={<Info term="sparziel" />} action={more('/ziele', data.goals.length ? 'Ansehen' : 'Ziel anlegen')}>
           {o.goals.length ? <ul className="grid gap-x-10 gap-y-5 lg:grid-cols-2">{o.goals.slice(0, 4).map((r) => <li key={r.goal.id}><GoalBar row={r} /></li>)}</ul> : <p className="py-4 text-muted">Wofür sparst du? Lege ein Ziel an, dann siehst du den Fortschritt und die nötige Rate im Monat.</p>}
         </Card>
-        {o.history.length > 1 && data.assets.length > 0 && <div className="lg:col-span-2"><Suspense fallback={<Card><div className="h-72" /></Card>}><NetWorthChart rows={o.history} /></Suspense></div>}
+        {data.snapshots.length > 0 && <div className="lg:col-span-2"><WealthChart /></div>}
       </div>
       {open && <KpiDetail kpi={k[open]} onClose={() => setOpen(null)} />}
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}

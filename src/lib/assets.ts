@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js'
 import type { Asset, AssetType, Exemption, Snapshot } from '../db/types'
-import { diffDays, monthEnd, monthOf, shiftMonth, type ISODate } from './date'
+import { diffDays, type ISODate } from './date'
 import { roundCents } from './money'
 import { currentStep } from './stairs'
 
@@ -63,17 +63,6 @@ export function netWorth(rows: AssetRow[]): NetWorth {
   for (const r of rows) by[assetTypes[r.asset.type].cls] += r.value
   const assets = by.accounts + by.securities + by.crypto + by.pensions + by.other
   return { by, assets, debts: by.debts, total: assets - by.debts }
-}
-
-/** Nettovermögen je Monatsende, ab dem ersten erfassten Stand */
-export function history(d: { assets: Asset[]; snapshots: Snapshot[] }, today: ISODate, months = 24) {
-  const first = d.snapshots.reduce((a, s) => (s.date < a ? s.date : a), today)
-  const out: { month: string; total: number }[] = []
-  for (let i = months - 1; i >= 0; i--) {
-    const month = shiftMonth(monthOf(today), -i)
-    if (monthEnd(month) >= first) out.push({ month, total: netWorth(assetRows(d, i ? monthEnd(month) : today)).total })
-  }
-  return out
 }
 
 /** Vergleich von Institutsnamen ohne Rücksicht auf Groß- und Kleinschreibung */
